@@ -1,8 +1,8 @@
 # DipDesk 0.2.6
 
-A Windows app for the NanoVNA-H4, in the style of the DipStick firmware. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
+A Windows app for the NanoVNA, in the style of the DipStick firmware. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
-**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen.
+**Status: early version, tested on a real NanoVNA** running stock NanoVNA-D firmware. Only one model has been tried so far, so others may not work. If a reading matters, check it against the NanoVNA's own screen.
 
 ![Antenna Check, with the SSB part of 20 m shaded (demo data)](docs/antenna-check.png)
 
@@ -14,10 +14,10 @@ A Windows app for the NanoVNA-H4, in the style of the DipStick firmware. It work
 
 1. Run `DipDesk-x.y.z-Setup.exe`. It installs for your account only, needs no administrator password, and adds Start menu and desktop shortcuts. Or, to run it without installing, unzip `DipDesk-x.y.z-Windows.zip` and double-click `DipDesk.exe`.
 2. The program is not signed, so Windows may say "Windows protected your PC". Choose *More info*, then *Run anyway*, if you are happy to.
-3. Close NanoVNA Saver, switch on the H4 and plug it in. DipDesk finds it and connects.
+3. Close NanoVNA Saver, switch on the NanoVNA and plug it in. DipDesk finds it and connects.
 4. Choose **Calibrate**, then **HF all bands**, and follow the steps. Tick *Include PORT 2* if you want to measure filters.
 
-No H4 to hand? Press **TRY THE DEMO**. Demo calibrations and results are kept apart from real ones, and demo files are marked as simulated.
+No NanoVNA to hand? Press **TRY THE DEMO**. Demo calibrations and results are kept apart from real ones, and demo files are marked as simulated.
 
 Needs 64-bit Windows 10 or 11. The window uses Microsoft Edge WebView2, which Windows 11 includes and most Windows 10 PCs already have. Without it, DipDesk opens in your web browser.
 
@@ -42,10 +42,10 @@ Exports: Touchstone (.s1p, .s2p), CSV and a one-page picture, into `Documents\Di
 - **Mode shading:** when you choose a MODE in Antenna Check, the graph shades that part of the band, from the ARRL band plan (Region 2) or the IARU plans (Regions 1 and 3). It is a guide, not a statement of what your license allows.
 - **Reading a graph:** move the mouse over it to see the frequency and value at that point. *Graph readout* in Settings turns this on or off.
 - **To update,** close DipDesk and run the newer installer. **To remove it,** use *Installed apps* in Windows Settings; it asks before deleting your calibrations.
-- **Calibrations live on the PC**, in `%APPDATA%\DipDesk`. The H4's own calibrations are never changed. Until you calibrate here, DipDesk uses the H4's own and marks it *NanoVNA CAL*.
-- **Points** above the H4's own limit are measured as several sweeps joined together.
-- **.s2p files** hold S11 and S21. The H4 cannot measure S12 and S22, so they are written as zero.
-- **Amplifiers:** never connect an amplifier's output to the H4 without a suitable attenuator.
+- **Calibrations live on the PC**, in `%APPDATA%\DipDesk`. The NanoVNA's own calibrations are never changed. Until you calibrate here, DipDesk uses the NanoVNA's own and marks it *NanoVNA CAL*.
+- **Points** above the NanoVNA's own limit are measured as several sweeps joined together.
+- **.s2p files** hold S11 and S21. The NanoVNA cannot measure S12 and S22, so they are written as zero.
+- **Amplifiers:** never connect an amplifier's output to the NanoVNA without a suitable attenuator.
 - Not included, because they belong to the device itself: firmware update, SD card, touch, brightness and jog settings.
 
 ## Build it
@@ -61,7 +61,7 @@ To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis
 
 The user guide is built from `docs/guide` with `python3 docs/guide/build.py`.
 
-Everything the app itself needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as an H4 on standard input and output.
+Everything the app itself needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as a NanoVNA on standard input and output.
 
 ## Credits and license
 
