@@ -10,7 +10,7 @@ A Windows app for the NanoVNA-H4, in the style of the DipStick firmware. It work
 
 ## Run it
 
-1. Unzip, then double-click `DipDesk.exe`. There is nothing to install.
+1. Run `DipDesk-x.y.z-Setup.exe`. It installs for your account only, needs no administrator password, and adds Start menu and desktop shortcuts. Or, to run it without installing, unzip `DipDesk-x.y.z-Windows.zip` and double-click `DipDesk.exe`.
 2. The program is not signed, so Windows may say "Windows protected your PC". Choose *More info*, then *Run anyway*, if you are happy to.
 3. Close NanoVNA Saver, switch on the H4 and plug it in. DipDesk finds it and connects.
 4. Choose **Calibrate**, then **HF all bands**, and follow the steps. Tick *Include PORT 2* if you want to measure filters.
@@ -39,6 +39,7 @@ Exports: Touchstone (.s1p, .s2p), CSV and a one-page picture, into `Documents\Di
 - **New to this?** Rest the mouse on a reading with a dotted underline for a plain definition. *Tool tips* in Settings turns these on or off.
 - **Mode shading:** when you choose a MODE in Antenna Check, the graph shades that part of the band, from the ARRL band plan (Region 2) or the IARU plans (Regions 1 and 3). It is a guide, not a statement of what your license allows.
 - **Reading a graph:** move the mouse over it to see the frequency and value at that point. *Graph readout* in Settings turns this on or off.
+- **To update,** close DipDesk and run the newer installer. **To remove it,** use *Installed apps* in Windows Settings; it asks before deleting your calibrations.
 - **Calibrations live on the PC**, in `%APPDATA%\DipDesk`. The H4's own calibrations are never changed. Until you calibrate here, DipDesk uses the H4's own and marks it *NanoVNA CAL*.
 - **Points** above the H4's own limit are measured as several sweeps joined together.
 - **.s2p files** hold S11 and S21. The H4 cannot measure S12 and S22, so they are written as zero.
@@ -52,7 +53,11 @@ Install Go 1.22 or later, then run in this folder:
     go test .
     go build -ldflags "-s -w -H=windowsgui" -o DipDesk.exe .
 
-Everything it needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as an H4 on standard input and output.
+To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
+
+    makensis -DVERSION=0.2.5 installer/dipdesk.nsi
+
+Everything the app itself needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as an H4 on standard input and output.
 
 ## Credits and license
 
