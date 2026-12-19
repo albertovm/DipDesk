@@ -1,0 +1,473 @@
+"use strict";
+// The screens. Each has mount() to build it and update() to refresh readings.
+
+const VIEWS = {};
+const put = (id, ...v) => { const e = $(id); if (e) e.replaceChildren(...v.flat().filter((x) => x !== null && x !== undefined && x !== false && x !== 0)); return e; };
+const row = (label, id, cls, tip) => h("div.row", { id: id + "-r", "data-tip": tip || false }, h("span", { id: id + "-l" }, label), h("b", { id, className: cls || "" }, "–"));
+const box = (label, v, tip = label) => h("div", { "data-tip": tip }, h("span.lbl", label), h("b", v));
+
+// Plain definitions, shown when the mouse rests on a reading
+const goal = () => set().ref;
+const TIPS = {
+  "MARKER": () => "The frequency all these readings are for: the white line on the chart. Click the chart to move it, or use the left and right arrow keys. Double-click to put it back.",
+  "SWR": () => "Standing wave ratio: how well the antenna matches the coax and radio. 1.00 is perfect, under 1.5 is good, and under 2 is fine for most radios.",
+  "IMPEDANCE": () => `What the antenna looks like to the radio, in ohms. The first number is resistance and the j number is reactance: + is inductive, − is capacitive. The goal is close to ${goal()} + j0.`,
+  "RETURN LOSS": () => "How much weaker the reflected signal is than the one sent. Higher is better: 10 dB is an SWR of about 1.9, 14 dB about 1.5, and 20 dB about 1.2.",
+  "|Z|": () => `The size of the impedance as one number, with resistance and reactance combined. ${goal()} Ω here doesn't prove a good match, so check the SWR too.`,
+  "SERIES L": () => "L is inductance. At this frequency the antenna acts like a resistor with a coil of this size in line. Near its resonance, a simple antenna that reads L is usually a little too long.",
+  "SERIES C": () => "C is capacitance. At this frequency the antenna acts like a resistor with a capacitor of this size in line. Near its resonance, a simple antenna that reads C is usually a little too short.",
+  "SERIES L / C": () => "The coil (L) or capacitor (C) that would give the same reactance. “Resonant” means there is almost none, which is what you want.",
+  "PHASE": () => "The angle between resistance and reactance. 0° is pure resistance, + is inductive and − is capacitive. Near 0° means close to resonance.",
+  "Q": () => "Reactance divided by resistance at this frequency. Near 0 means close to resonance.",
+  "SWR AT TARGET": () => "How well the antenna matches at the frequency you care about. 1.00 is perfect, under 1.5 is good, and under 2 is fine for most radios.",
+  "BEST SWR": () => "The lowest SWR in this sweep and the frequency where it happens, called the dip. Adjusting the antenna's length moves the dip up or down.",
+  "MOST RESONANT FREQ": () => "Where in the band the reading is closest to a pure resistance, and the SWR there. Green means it is purely resistive: the reactance reaches zero. This is measured at the NanoVNA's end of the coax, which can shift it from the antenna's own resonance.",
+  "Z AT TARGET": () => `The impedance at your target frequency: resistance, then reactance (the j number). The goal is close to ${goal()} + j0.`,
+  "2:1 WIDTH": () => "How wide a range of frequencies stays at or under an SWR of 2. Wider means less retuning. “>” means it runs past the edge of this sweep.",
+  "BAND EDGES": () => "The SWR at the bottom and the top of the band. If both are under 2, the whole band is usable on most radios.",
+  "BAND": () => "The band being checked. Changing it starts a new sweep and moves the target to the new band.",
+  "TARGET": () => "The frequency you want the antenna to work on. Type one in, or choose a MODE to use the band plan.",
+  "MODE": () => "What you'll use the band for, such as CW or SSB. Each one uses a different part of the band, so this moves the target there and shades that part on the graph.",
+  "TRIM": () => "Roughly how much to change the antenna's length to bring the dip to your target. Change a little at a time and measure again: adding wire back is harder than cutting it.",
+  "LOOKS LIKE": () => "The type of filter that this response resembles. Low-pass passes lower frequencies, high-pass passes higher ones, band-pass passes a range, and band-stop blocks one.",
+  "INSERTION LOSS": () => "Signal lost on the way through, at the frequency that passes best. Lower is better: 0.5 dB loses about 11% of the power, and 3 dB loses half.",
+  "−3 dB, LOW SIDE": () => "The lower frequency where the power getting through is half of the best. This is usually taken as the filter's lower edge.",
+  "−3 dB, HIGH SIDE": () => "The upper frequency where the power getting through is half of the best. This is usually taken as the filter's upper edge.",
+  "WIDTH": () => "The distance between the two −3 dB points, also called bandwidth.",
+  "CENTER": () => "The middle of the range between the two −3 dB points.",
+  "Q (FILTER)": () => "Center frequency divided by width: how sharp the filter is. A higher number means a narrower filter.",
+  "DEEPEST": () => "The most this filter blocks anywhere in the sweep. A more negative number means more blocking. Below about −75 dB is too faint to measure reliably.",
+  "S21 GAIN": () => "How much signal gets from PORT 1 to PORT 2. 0 dB is all of it, −3 dB is half the power, and −20 dB is a hundredth. Above 0 dB means it was amplified.",
+  "S21 PHASE": () => "How far the signal's wave has shifted by the time it reaches PORT 2, in degrees. Longer paths shift it more.",
+  "S11 SWR": () => "How well the input of the filter or cable matches at this frequency. 1.00 is perfect. A filter normally reads high outside its passband.",
+  "S11 IMPEDANCE": () => "What the input looks like, in ohms: resistance, then reactance (the j number). In a filter's passband it should be close to 50 + j0.",
+};
+const stars = (v) => { const n = !(v < 3.005) ? 0 : v < 1.205 ? 5 : v < 1.505 ? 4 : v < 2.005 ? 3 : v < 2.505 ? 2 : 1; return n ? h("span.stars", { title: n + " of 5" }, [1, 2, 3, 4, 5].map((i) => h("i", { className: i <= n ? "on" : "" }))) : null; };
+const verdict = (v) => v <= 1.5 ? ["GOOD", "good", "under 1.5 : 1"] : v <= 2 ? ["OK", "", "under 2 : 1"] : ["HIGH", "warn", "over 2 : 1"];
+const pauseKey = () => [paused ? "RESUME" : "PAUSE", togglePause, { title: "Space" }];
+const ready = () => ({ disabled: !last });
+const bandOptions = (id) => S.groups.map((g, gi) => h("optgroup", { label: g }, S.bands.filter((b) => b.group === gi).map((b) => h("option", { value: b.id, selected: b.id === id }, b.name))));
+const slug = (t) => t.replace(/[^\w.]+/g, "-");
+
+// ---------------------------------------------------------------- shared chart
+const KINDS = [["swr", "SWR"], ["smith", "Smith"], ["rx", "R + jX"], ["rl", "Return loss"]];
+let kind = "swr", scale = 4, geo = null;
+const DETAIL = [101, 201, 401, 801, 1601, 3201, 6401];
+
+function detailTools() {
+  const mx = S.device?.maxPoints || 401;
+  return [h("label", "Points ", h("select.field.plain", { title: "More than the NanoVNA's own limit joins several sweeps", onchange: async (e) => { await save({ points: +e.target.value }); e.target.blur(); restart(true); } },
+    DETAIL.map((n) => h("option", { value: n, selected: n === set().points }, n + (n > mx ? ` (×${Math.ceil(n / mx)})` : ""))))),
+  h("label", "Average ", h("select.field.plain", { onchange: async (e) => { await save({ avg: +e.target.value }); e.target.blur(); restart(true); } }, [1, 2, 4, 8, 16].map((n) => h("option", { value: n, selected: n === set().avg }, n === 1 ? "off" : "×" + n))))];
+}
+
+function chartPane(extra, tools = detailTools()) {
+  const cv = h("canvas", { id: "plot", "aria-label": "Chart. Left and right arrow keys move the marker." });
+  const pickAt = (e) => {
+    if (!last || !geo) return;
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    const i = geo.smith ? geo.at(x, y) : indexOf(last, last.f0 + (x - geo.L) / geo.pw * (last.f1 - last.f0));
+    marker = freqOf(last, i); V.update();
+  };
+  cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); pickAt(e); });
+  cv.addEventListener("pointermove", (e) => { if (e.buttons) pickAt(e); });
+  cv.addEventListener("dblclick", () => { marker = null; V.update(); });
+  return h("div.right",
+    h("div.tabs", { id: "tabs" }, V.tabs?.(), h("div.tools", extra, tools)),
+    h("div.plot", cv), h("div.marks", { id: "marks" }));
+}
+const kindTabs = () => KINDS.map(([k, t]) => h("button", { role: "tab", "aria-selected": String(k === kind), onclick: () => { if (kind === k && k === "swr") scale = { 4: 10, 10: 2, 2: 4 }[scale]; kind = k; show(vName, true); }, title: k === "swr" ? "Click again to change the scale" : "" }, t + (k === "swr" && kind === "swr" ? ` 1–${scale}` : "")));
+
+function paint(o) {
+  const cv = $("plot"); if (!cv) return;
+  const r = devicePixelRatio || 1, w = cv.clientWidth, hh = cv.clientHeight; if (!w || !hh) return;
+  cv.width = w * r; cv.height = hh * r; const c = cv.getContext("2d"); c.scale(r, r);
+  const p = palette();
+  if (!last) { c.fillStyle = p.muted; c.font = `18px ${FONT}`; c.textAlign = "center"; c.fillText(o.empty || sweepErr || (S.connected ? "Sweeping…" : ""), w / 2, hh / 2); geo = null; return; }
+  geo = drawChart(c, w, hh, p, last, o); geo.o = o;
+}
+addEventListener("resize", () => V?.chart && V.update?.());
+document.fonts?.addEventListener?.("loadingdone", () => V?.chart && S && V.update?.());
+
+const chartOpts = (extra) => ({ kind, scale, z0: set().ref, mk: markIndex(), ...extra });
+function markBoxes() {
+  if (!last) return put("marks");
+  const i = markIndex(), g = last.s11[i], z = zOf(g), f = freqOf(last, i), lc = fLC(z[1], f);
+  put("marks", box(marker == null ? "MARKER, BEST SWR" : "MARKER", fFreq(f, 4), "MARKER"), box("SWR", fSwr(swrOf(g, set().ref))), box("IMPEDANCE", fZ(z)), box("RETURN LOSS", rlOf(g, set().ref).toFixed(1) + " dB"), box("|Z|", cap(Math.hypot(...z), 1) + " Ω"), box(...lc));
+}
+
+function freqField(id, hz, apply, cls = "field") {
+  const e = h("input." + cls, { id, value: (hz / 1e6).toFixed(hz >= 1e8 ? 3 : 4).replace(/0$/, ""), spellcheck: false, title: "In MHz, or type a unit: 7100 kHz",
+    onfocus: () => e.select(), onkeydown: (q) => { if (q.key === "Enter") e.blur(); if (q.key === "Escape") { e.value = e.defaultValue; e.blur(); } },
+    onchange: () => { const f = parseFreq(e.value); if (f >= 1e4 && f <= 1.5e9) apply(f); else { toast("Type a frequency from 0.01 to 1500 MHz.", true); e.value = e.defaultValue; } } });
+  return e;
+}
+
+// ---------------------------------------------------------------- Antenna Check
+function bandSweep(lo, hi, points, avg) { const b = band(); return { f0: lo, f1: hi, points: points ?? set().points, avg: avg ?? set().avg, calLo: Math.max(lo, b.lo), calHi: Math.min(hi, b.hi) }; }
+function checkRows(s) {                       // readings for the screen and the report
+  const c = s.check, t = target(), b = band(), z0 = set().ref, i = indexOf(s, t), q = resonance(s, b.lo, b.hi, z0), at = (f) => fSwr(swrOf(s.s11[indexOf(s, f)], z0));
+  return { pure: !!q?.pure && s.cal.kind !== "none", reso: !q ? "–" : q.all ? "whole band" : `${fSwr(q.swr)} at ${fFreq(q.f)}`,
+    tSwr: swrOf(s.s11[i], z0), best: fSwr(c.swr) + (c.dipBelow ? " at low edge" : c.dipAbove ? " at high edge" : " at " + fFreq(c.fDip)), z: fZ(zOf(s.s11[i])),
+    width: c.bwValid ? (c.bwEdgeLo || c.bwEdgeHi ? ">" : "") + fFreq(c.bwHi - c.bwLo) : "none", edges: at(b.lo) + "  ·  " + at(b.hi) };
+}
+function trimHint(s) {
+  const c = s.check, t = target();
+  if (s.cal.kind === "none") return ["NOT CALIBRATED", "warn", "Readings are rough. Calibrate first."];
+  if (c.open) return ["", "", ""];
+  if (c.flat) return ["NO DIP", "", "Broadband antenna, dummy load or lossy coax"];
+  if (c.dipBelow) return ["▼ SHORTEN", "", "dip is outside the sweep"];
+  if (c.dipAbove) return ["▲ LENGTHEN", "", "dip is outside the sweep"];
+  const r = c.fDip / t, pct = Math.abs(1 - r) * 100;
+  if (pct < 0.3) return ["✓ ON TARGET", "good", ""];
+  return [(r < 1 ? "▼ SHORTEN " : "▲ LENGTHEN ") + pct.toFixed(1) + "%", "", `dip is ${fFreq(Math.abs(c.fDip - t))} ${r < 1 ? "below" : "above"} target`];
+}
+const modeShade = () => ({ segs: band().segs[set().mode], modeName: S.modes[set().mode] });
+const refCurve = () => compare && { ...compare };
+VIEWS.check = {
+  title: "Antenna Check", needs: true, chart: true,
+  help: ["The big number is the SWR at your target, rated GOOD, OK or HIGH and with up to five squares. BEST SWR is the lowest point of the sweep and where it is.",
+    "#TARGET AND MODE", "MODE is what you'll use the band for. The target moves to that part of the band plan for your ITU region. Type in the target box for an exact frequency; press MODE to go back to the band plan.",
+    "On the graph, the faint shading is the whole band and the stronger shading is the part for your mode, from the ARRL or IARU band plan. It is a guide to where the mode is used. Your license may allow less.",
+    "#TRIMMING", "SHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short. The percentage is how much to change the length, roughly: go in small steps.",
+    "#KEYBOARD", "Left and right arrows move the marker (Shift for bigger steps). Up and down arrows step bands. M changes mode, S saves, Space pauses. Double-click the chart to put the marker back on the dip."],
+  range: () => [band().lo, band().hi],
+  job: () => bandSweep(...viewRange(band())),
+  tabs: kindTabs,
+  mount() {
+    return [h("div.left",
+      h("div.hero", { "data-tip": "SWR AT TARGET" }, h("div", h("label", "SWR AT TARGET"), h("div.num", { id: "swr" }, "–")), h("div.side", { id: "tag" })),
+      row("BEST SWR", "best", "", "BEST SWR"), row("MOST RESONANT FREQ", "reso", "", "MOST RESONANT FREQ"), row("Z AT TARGET", "zt", "", "Z AT TARGET"), row("2:1 WIDTH", "bw", "", "2:1 WIDTH"), row("BAND EDGES", "edges", "", "BAND EDGES"),
+      h("div.row", { "data-tip": "BAND" }, h("span", "BAND"), h("select.field", { id: "bandsel", "aria-label": "Band", onchange: async (e) => { await setBand(+e.target.value, true); $("bandsel")?.focus(); } }, bandOptions(set().band))),
+      h("div.row", { "data-tip": "TARGET" }, h("span", "TARGET (MHz)"), freqField("target", target(), (f) => { S.target = f; V.update(); })),
+      h("div.row", { "data-tip": "MODE" }, h("span", "MODE"), h("select.field", { id: "mode", onchange: (e) => { VIEWS.check.mode(+e.target.value); e.target.blur(); } }, S.modes.map((m, i) => band().modes[i] ? h("option", { value: i, selected: i === set().mode }, m) : null))),
+      h("div.trim", { id: "trim" })), chartPane()];
+  },
+  async mode(m) { S.target = 0; await save({ mode: m }); const t = $("target"); t.value = t.defaultValue = String(target() / 1e6); $("mode").value = m; this.update(); },
+  nextMode() { let m = set().mode; do m = (m + 1) % S.modes.length; while (!band().modes[m]); this.mode(m); },
+  update() {
+    const s = last, c = s?.check;
+    markBoxes(); paint(chartOpts({ band: band(), target: target(), ref: refCurve(), ...modeShade() })); drawKeys();
+    const num = $("swr"); if (!num) return; $("reso").className = "";
+    const hint = s ? trimHint(s)[0] : ""; if (/SHORTEN|LENGTHEN|ON TARGET/.test(hint)) $("trim").dataset.tip = "TRIM"; else delete $("trim").dataset.tip;
+    num.className = "num" + (!s || c.open ? " word" : "");
+    if (!s) { num.textContent = sweepErr ? "No reading" : paused ? "Paused" : "Sweeping…"; for (const k of ["best", "reso", "zt", "bw", "edges"]) put(k, "–"); put("tag"); put("trim", sweepErr ? h("strong.warn", sweepErr) : ""); return; }
+    if (c.open) { num.textContent = "No load"; num.classList.add("warn"); for (const k of ["best", "reso", "zt", "bw", "edges"]) put(k, "–"); put("tag"); put("trim", s.cal.kind === "none" ? h("strong.warn", "NOT CALIBRATED") : "Nothing is taking power. Check the coax and connector."); return; }
+    const r = checkRows(s), v = c.flat ? ["FLAT", "warn", ""] : verdict(r.tSwr);
+    num.textContent = fSwr(r.tSwr);
+    put("tag", h("div.tag", { className: "tag " + v[1] }, v[0]), h("div.muted", compare ? `was ${fSwr(compare.tSwr)}` : v[2]), s.cal.kind === "ok" && !c.flat ? stars(r.tSwr) : null);
+    put("best", r.best).className = c.dipBelow || c.dipAbove ? "warn" : ""; put("reso", r.reso).className = r.pure ? "good" : ""; put("zt", r.z); put("bw", r.width); put("edges", r.edges);
+    const t = trimHint(s); put("trim", h("strong", { className: t[1] }, t[0]), h("span", t[2]));
+  },
+  keys: () => [["▼ BAND", () => stepBand(-1), { title: "Down arrow" }], ["BAND", pickBand], ["▲ BAND", () => stepBand(1), { title: "Up arrow" }], ["MODE", () => VIEWS.check.nextMode(), { title: "M" }], compare && ["CLEAR COMPARE", () => { compare = null; V.update(); }], pauseKey(), null,
+    ["S1P", () => exportAs("s1p", last, band().name + "-antenna"), { ...ready(), title: "Save a Touchstone file" }], ["CSV", () => exportAs("csv", last, band().name + "-antenna"), ready()], ["REPORT", () => VIEWS.check.report(), { ...ready(), title: "Save a one-page picture" }],
+    last && last.cal.kind === "none" ? ["CALIBRATE", () => show("cal"), { main: true }] : ["SAVE", () => VIEWS.check.save(), { main: true, disabled: !last || last.check.open, title: "S" }]].filter((x) => x !== false && x !== undefined),
+  onkey(k, go) { if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); else if (k === "m") go(() => this.nextMode()); else if (k === "s" && last && !last.check.open) go(() => this.save()); },
+  async save() {
+    const s = last, t = target();
+    try { await api("results", { add: { band: set().band, target: t, tSwr: swrOf(s.s11[indexOf(s, t)], set().ref), swr: s.check.swr, fDip: s.check.fDip, f0: s.f0, f1: s.f1, cal: calNote(s.cal), s11: s.s11 } }); await loadSaved(); drawSide(); toast("Saved. Compare it later from Saved Results.", false, ["OPEN", () => show("saved")]); } catch (e) { toast(e.message, true); }
+  },
+  report() {
+    const r = checkRows(last), t = trimHint(last);
+    report(last, chartOpts({ band: band(), target: target(), ref: refCurve(), ...modeShade() }), band().name + "-report", `${band().name} antenna check`,
+      [["Target", fFreq(target()) + (set().mode && band().modes[set().mode] ? ", " + S.modes[set().mode] : "")], ["SWR at target", last.check.open ? "no load" : `${fSwr(r.tSwr)}  ${verdict(r.tSwr)[0]}`], ["Best SWR", last.check.open ? "–" : r.best], ["Most resonant frequency", last.check.open ? "–" : r.reso], ["Impedance at target", r.z], ["2:1 width", r.width], ["SWR at band edges", r.edges], ["Trim", t[0].replace(/^[▼▲✓] /, "") || "–"], ["Reference", set().ref + " Ω"]]);
+  },
+};
+
+// ---------------------------------------------------------------- Charts
+VIEWS.charts = {
+  title: "Charts", needs: true, chart: true,
+  help: ["SWR, Smith, R + jX and return loss, across the band or any range you type.", "Click or drag on the chart to move the marker; its readings are underneath. Double-click to put it back on the lowest SWR. On the Smith chart the green circle is SWR 2:1: inside it is under 2.",
+    "#DETAIL", "The NanoVNA measures a limited number of points at once. Choose more and DipDesk joins several sweeps, which shows narrow dips over a wide range but takes longer. Average reduces noise."],
+  lo: () => set().chartLo || viewRange(band())[0], hi: () => set().chartHi || viewRange(band())[1],
+  range() { return set().chartLo ? [this.lo(), this.hi()] : [band().lo, band().hi]; },
+  job() { return set().chartLo ? { f0: this.lo(), f1: this.hi(), points: set().points, avg: set().avg } : bandSweep(this.lo(), this.hi()); },
+  tabs: kindTabs,
+  mount() {
+    const ap = async (lo, hi) => { if (hi - lo < 1000) return toast("The high end must be above the low end.", true); marker = null; await save({ chartLo: lo, chartHi: hi }); show("charts", true); restart(); };
+    return chartPane([freqField("clo", this.lo(), (f) => ap(f, this.hi()), "field.plain"), "to", freqField("chi", this.hi(), (f) => ap(this.lo(), f), "field.plain"), "MHz",
+      set().chartLo ? h("button.key", { onclick: async () => { await save({ chartLo: 0, chartHi: 0 }); show("charts", true); restart(); } }, "BACK TO " + band().name) : null]);
+  },
+  update() { markBoxes(); paint(chartOpts({ band: band() })); drawKeys(); },
+  name: () => set().chartLo ? `${(set().chartLo / 1e6).toFixed(3)}-${(set().chartHi / 1e6).toFixed(3)}MHz` : band().name,
+  keys() {
+    return [["▼ BAND", () => stepBand(-1)], ["BAND", pickBand], ["▲ BAND", () => stepBand(1)], pauseKey(), null, ["S1P", () => exportAs("s1p", last, this.name()), ready()], ["CSV", () => exportAs("csv", last, this.name()), ready()], ["REPORT", () => {
+      const i = markIndex(), g = last.s11[i], c = last.check;
+      report(last, chartOpts({ band: band() }), this.name() + "-" + kind, KINDS.find((k) => k[0] === kind)[1] + " chart", [["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`], ["Lowest SWR", c.open ? "no load" : `${fSwr(c.swr)} at ${fFreq(c.fDip)}`], ["Marker", fFreq(freqOf(last, i), 4)], ["SWR at marker", fSwr(swrOf(g, set().ref))], ["Impedance at marker", fZ(zOf(g))], ["Return loss at marker", rlOf(g, set().ref).toFixed(1) + " dB"], ["Reference", set().ref + " Ω"]]);
+    }, { main: true, ...ready() }]];
+  },
+  onkey(k, go) { if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); },
+};
+
+// ---------------------------------------------------------------- Multi-band Scan
+let mGroup = 0, mRes = {}, mNow = -1, mStop = false, mView = "list", mWide = {}, mCtl = null;
+VIEWS.multi = {
+  title: "Multi-band Scan", needs: true,
+  get chart() { return mView === "sweep"; },
+  help: ["Good for fan dipoles, end-fed wires and verticals: see every band of a group together. Click a band to open it in Antenna Check.",
+    "#BAND LIST", "Sweeps the bands one at a time and shows the best SWR and its frequency in each. This is the more exact view, because all the points go inside the bands.",
+    "#SINGLE SWEEP", "One sweep from the lowest band of the group to the highest, on one chart, with every band shaded. It also shows what the antenna does between bands. Click the chart to move the marker.",
+    "Over a wide group such as VHF / UHF the points are far apart, so a very narrow dip can be missed. Each part uses the calibration that covers it; bands without one are marked."],
+  enter() { mRes = {}; mWide = {}; }, leave() { mStop = true; mCtl?.abort(); },
+  list: () => S.bands.filter((b) => b.group === mGroup),
+  range() { const l = this.list(); return mView === "sweep" ? this.span() : [l[0].lo, l[0].hi]; },
+  span() { const l = this.list(), lo = Math.min(...l.map((b) => b.lo)), hi = Math.max(...l.map((b) => b.hi)), m = (hi - lo) / 100; return [lo - m, hi + m]; },
+  tabs() { return S.groups.map((g, i) => h("button", { role: "tab", "aria-selected": String(i === mGroup), disabled: mNow >= 0 || busy, onclick: () => { if (i === mGroup) return; mGroup = i; mRes = {}; mWide = {}; marker = null; this.open(mView); } }, g)); },
+  views() { return [["list", "BAND LIST"], ["sweep", "SINGLE SWEEP"]].map(([k, t]) => h("button.key", { className: "key" + (k === mView ? " main" : ""), "aria-pressed": String(k === mView), disabled: mNow >= 0 || busy, onclick: () => { if (k !== mView) this.open(k); } }, t)); },
+  open(k) { mView = k; last = null; show("multi", true); if (k === "sweep" && !mWide.s11 && S.connected) this.sweepAll(); },
+  mount() {
+    if (mView === "sweep") {
+      const pane = chartPane([h("button.key", { title: "Change the SWR scale", onclick: () => { scale = { 4: 10, 10: 2, 2: 4 }[scale]; show("multi", true); } }, `SWR 1–${scale}`), this.views()], []);
+      pane.append(h("div.chips", { id: "chips" })); return pane;
+    }
+    return h("div.wide", h("div.tabs", this.tabs(), h("div.tools", this.views())),
+      h("div.list", this.list().map((b) => {
+        const r = mRes[b.id], cv = r?.s11 ? h("canvas") : null; if (cv) { sparkline(cv, r.s11, set().ref); cv.spark = { s11: r.s11, f0: b.lo, f1: b.hi }; }
+        const v = mNow === b.id ? h("span.acc", "scanning…") : !r ? h("span.muted", "–") : r.swr >= 5 ? h("span.warn", "HIGH") : h("span", { className: r.swr <= 1.5 ? "good" : r.swr > 2 ? "warn" : "" }, `${fSwr(r.swr)}  ·  ${fFreq(r.f)}`);
+        return h("button.item", { onclick: () => { if (mNow < 0) setBand(b.id); } }, h("strong", b.name), h("span.muted", `${(b.lo / 1e6).toFixed(3)} to ${(b.hi / 1e6).toFixed(3)} MHz`), h("span.end", cv, h("span", { style: "width:96px" }, r && r.swr < 5 && r.cal.kind === "ok" ? stars(r.swr) : null), r && r.cal.kind !== "ok" ? h("span.warn", r.cal.kind === "h4" ? "NanoVNA cal" : "no cal") : null, h("span", { style: "min-width:170px;text-align:right" }, v)));
+      })), h("p.note", mNow >= 0 ? "Scanning, one band at a time…" : "Best SWR and its frequency in each band. Press SCAN to measure."));
+  },
+  // Best reading of each band inside the single sweep
+  best() {
+    const s = mWide; if (!s.s11) return [];
+    return this.list().sort((p, q) => p.lo - q.lo).map((b) => {
+      const i0 = indexOf(s, b.lo), i1 = indexOf(s, b.hi); let i = i0;
+      for (let k = i0; k <= i1; k++) if (swrOf(s.s11[k], set().ref) < swrOf(s.s11[i], set().ref)) i = k;
+      const kinds = s.segs.filter((g) => g.to >= i0 && g.from <= i1).map((g) => g.cal);
+      return { b, i, swr: swrOf(s.s11[i], set().ref), f: freqOf(s, i), cal: kinds.find((c) => c.kind === "none") || kinds.find((c) => c.kind === "h4") || kinds[0] };
+    });
+  },
+  opts() { return { kind: "swr", scale, z0: set().ref, mk: markIndex(), bands: this.list() }; },
+  update() {
+    if (mView !== "sweep") return;
+    last = mWide.s11 ? mWide : null;
+    markBoxes();
+    put("chips", this.best().map(({ b, i, swr, f, cal }) => h("button", { title: "Open in Antenna Check", onclick: () => { if (!busy) setBand(b.id); } }, h("strong", b.name),
+      h("span", { className: swr >= 5 ? "warn" : swr <= 1.5 ? "good" : swr > 2 ? "warn" : "" }, swr >= 5 ? "HIGH" : fSwr(swr)), h("small", swr >= 5 ? "–" : fFreq(f)), cal.kind !== "ok" && h("small.warn", cal.kind === "h4" ? "NanoVNA cal" : "no cal"))));
+    paint(last ? this.opts() : { empty: mCtl ? "Sweeping the whole range…" : "Press SCAN to sweep the whole range." }); // last: the rows above set its size
+  },
+  async sweepAll() {
+    const me = mCtl = new AbortController(), [f0, f1] = this.span(); mWide = {}; last = null; marker = null; busy = true; show("multi", true);
+    const r = await once("wide", { f0, f1, points: 1601 }, me.signal);
+    if (mCtl !== me) return;
+    mCtl = null; if (me.signal.aborted) return;
+    if (r) {
+      mWide = r; const c = this.best().map((q) => q.cal), bad_ = c.find((q) => q.kind === "none") || c.find((q) => q.kind === "h4");
+      r.cal = bad_ || { kind: "ok", name: [...new Set(c.map((q) => q.name))].join(" + ") };
+    }
+    if (vName === "multi") show("multi", true);
+  },
+  async scanList() { mRes = {}; mStop = false; for (const b of this.list()) { mNow = b.id; show("multi", true); const r = await once("multi", { band: b.id }); if (mStop || !r) break; mRes[b.id] = r; } mNow = -1; if (vName === "multi") show("multi", true); },
+  keys() {
+    if (mView !== "sweep") return [["SCAN", () => this.scanList(), { main: true, disabled: mNow >= 0 }]];
+    const n = slug(S.groups[mGroup]) + "-sweep", no = { disabled: !mWide.s11 };
+    return [["SCAN", () => this.sweepAll(), { main: true }], null, ["S1P", () => exportAs("s1p", last, n), no], ["CSV", () => exportAs("csv", last, n), no],
+      ["REPORT", () => report(last, this.opts(), n, S.groups[mGroup] + " in a single sweep", this.best().map((q) => [q.b.name, q.swr >= 5 ? "HIGH" : `${fSwr(q.swr)} at ${fFreq(q.f)}`])), no]];
+  },
+};
+
+// ---------------------------------------------------------------- Tune Mode
+const STEPS = [100, 1e3, 1e4, 1e5, 1e6]; let tStep = 2, tBest = 0, tHist = [], tWhen = [];
+VIEWS.tune = {
+  title: "Tune Mode", needs: true,
+  help: ["One frequency, measured live: for adjusting a tuner, a matching network or a whip while you watch.", "Type the frequency, or move it by the step with − and + (or the up and down arrows). The white line on the meter is the best SWR since you arrived at this frequency."],
+  enter() { tBest = 0; tHist = []; tWhen = []; },
+  range: () => [set().tuneF, set().tuneF],
+  job: () => ({ f0: set().tuneF, f1: set().tuneF, points: 21, avg: 1 }),
+  async go(f) { f = Math.round(Math.max(5e4, Math.min(1.5e9, f))); tBest = 0; tHist = []; tWhen = []; await save({ tuneF: f }); drawSide(); show("tune", true); restart(); },
+  sweep(s) { const n = s.s11.length, g = s.s11.reduce((a, q) => [a[0] + q[0] / n, a[1] + q[1] / n], [0, 0]); s.g = g; s.v = swrOf(g, set().ref); if (s.v < 50 && (!tBest || s.v < tBest)) tBest = s.v; tHist.push(s.v); tWhen.push(Date.now()); if (tHist.length > 240) { tHist.shift(); tWhen.shift(); } },
+  mount() {
+    return [h("div.left", h("div.hero", h("div", h("label", "SWR"), h("div.num", { id: "swr" })), h("div.side", { id: "tag" })),
+      h("div.row", h("span", "FREQUENCY (MHz)"), freqField("tf", set().tuneF, (f) => this.go(f))),
+      h("div.row", h("span", "STEP"), h("select.field.plain", { onchange: (e) => { tStep = +e.target.value; e.target.blur(); } }, STEPS.map((s, i) => h("option", { value: i, selected: i === tStep }, fFreq(s, 0))))),
+      row("IMPEDANCE", "tz", "", "IMPEDANCE"), row("SERIES L / C", "lc", "", "SERIES L / C"), row("RETURN LOSS", "trl", "", "RETURN LOSS"), row("|Z|", "tm", "", "|Z|"), row("PHASE", "tp", "", "PHASE"), row("Q", "tq", "", "Q")),
+    h("div.right", h("div.meter", h("span.lbl", "SWR METER"), h("div.bar", { id: "bar" })), h("span.lbl", { style: "padding:0 24px 4px" }, "SWR OVER TIME"), h("div.plot", h("canvas", { id: "hist", style: "cursor:default" })))];
+  },
+  update() {
+    const s = last, num = $("swr"); if (!num) return; drawKeys();
+    const X = (v) => Math.min(1, (v - 1) / (v + 1) * 2) * 100, ok = s && s.v < 50;
+    num.className = "num" + (ok ? "" : " word"); num.textContent = !s ? (sweepErr || (paused ? "Paused" : "Measuring…")) : ok ? fSwr(s.v) : "No load";
+    const v = ok && verdict(s.v); put("tag", ok && [h("div.tag", { className: "tag " + v[1] }, v[0]), tBest && h("div.muted", "best " + fSwr(tBest)), s.cal.kind === "ok" ? stars(s.v) : h("span.warn", s.cal.kind === "h4" ? "NanoVNA cal" : "no cal")]);
+    const z = ok && zOf(s.g), m = z && Math.hypot(...z), lc = z && fLC(z[1], set().tuneF);
+    put("tz", z ? fZ(z) : "–"); put("lc", lc ? lc[1] : "–"); put("lc-l", lc ? lc[0] : "SERIES L / C"); $("lc-r").dataset.tip = lc ? lc[0] : "SERIES L / C"; put("trl", z ? rlOf(s.g, set().ref).toFixed(1) + " dB" : "–"); put("tm", z ? cap(m, 1) + " Ω" : "–"); put("tp", z ? cap(Math.atan2(z[1], z[0]) * 180 / Math.PI, 1) + "°" : "–"); put("tq", z ? Math.min(999, Math.abs(z[1]) / Math.max(z[0], .01)).toFixed(2) : "–");
+    put("bar", ok && h("i", { style: `width:${X(s.v)}%;background:var(--${s.v <= 1.5 ? "good" : s.v <= 2 ? "accent" : "warn"})` }), tBest && h("u", { style: `left:${X(tBest)}%` }), [1, 1.5, 2, 3].map((t) => h("span", { style: `left:${X(t)}%` }, t === 3 ? "3+" : String(t))));
+    const cv = $("hist"), r = devicePixelRatio || 1, w = cv.clientWidth, hh = cv.clientHeight, c = cv.getContext("2d"), p = palette(); cv.width = w * r; cv.height = hh * r; c.scale(r, r);
+    const y = (q) => hh - 20 - (Math.min(4, q) - 1) / 3 * (hh - 40); c.font = `14px ${FONT}`;
+    for (const t of [1, 1.5, 2, 3, 4]) { c.fillStyle = t === 2 ? p.limit : p.rule; c.fillRect(58, y(t), w - 82, 1); c.fillStyle = p.muted; c.textAlign = "right"; c.fillText(t === 4 ? "4+" : t, 48, y(t) + 5); }
+    c.strokeStyle = p.trace; c.lineWidth = 2.5; c.beginPath(); tHist.forEach((q, i) => { const x = 58 + i / 239 * (w - 82); i ? c.lineTo(x, y(q)) : c.moveTo(x, y(q)); }); c.stroke();
+  },
+  keys() { return [["−", () => this.go(set().tuneF - STEPS[tStep]), { title: "Down arrow" }], ["+", () => this.go(set().tuneF + STEPS[tStep]), { title: "Up arrow" }], ["USE " + band().name + " TARGET", () => this.go(target())], null, pauseKey()]; },
+  onkey(k, go) { if (k === "ArrowUp" || k === "+") go(() => this.go(set().tuneF + STEPS[tStep])); else if (k === "ArrowDown" || k === "-") go(() => this.go(set().tuneF - STEPS[tStep])); },
+};
+
+// ---------------------------------------------------------------- Cable Check
+let cab = null, cabBusy = false;
+const vfNow = () => set().customVf || S.coax[set().coax].vf;
+const len = (m, other) => (set().metres !== !!other) ? [m.toFixed(m < 10 ? 2 : 1), "m"] : [(m * 3.28084).toFixed(m * 3.28084 < 10 ? 2 : 1), "ft"];
+const coaxPicker = (then) => [h("select.field", { onchange: async (e) => { const v = +e.target.value; await save(v < 0 ? { customVf: vfNow() } : { coax: v, customVf: 0 }); drawSide(); then(); } }, S.coax.map((c, i) => h("option", { value: i, selected: !set().customVf && i === set().coax }, `${c.name}  (VF ${c.vf.toFixed(2)})`)), h("option", { value: -1, selected: !!set().customVf }, "Custom VF"))];
+VIEWS.cable = {
+  title: "Cable Check", needs: true,
+  help: ["Connect the coax to PORT 1 and leave the far end open, with nothing on it. Choose the coax and press MEASURE.", "Length comes from the coax's velocity factor, so the right type matters. If you don't know it, measure it with Coax Test.",
+    "Loss is one way through the whole run. If the far end reads as a short, the length shown is the distance to it: look for a short or a crushed spot there.", "Needs the HF calibration. VHF / UHF makes short cables more exact and adds loss at those bands; LoRa / 33cm adds 868 and 915 MHz. For 23cm, calibrate it under One band only."],
+  range: () => [1.5e6, 31e6],
+  mount() {
+    const c = cab?.cable, m = c ? 299792458 * vfNow() * c.delay / 2 : 0, good = c?.valid && !c.loaded && !c.alias, again = () => show("cable", true);
+    const l = good && len(m), o = good && len(m, true), noCal = cab?.cal === "none";
+    const note = noCal ? "Calibrate first: choose Calibrate, then HF all bands." : c?.loaded ? "Most of the signal is soaked up at the far end: an antenna or load is still connected. Disconnect it and measure again." : c?.alias ? "The cable is too long for this sweep to follow." : c?.short ? "The far end reads as a SHORT. The length is the distance to it." : c ? "" : "Connect the cable to PORT 1 and leave the far end open. Choose the coax, then press MEASURE.";
+    return [h("div.left", h("div.hero", h("div", h("label", c?.short ? "DISTANCE TO THE SHORT" : "CABLE LENGTH"), cabBusy ? h("div.num.word", "Measuring…") : good ? h("div.num", l[0], h("small", l[1])) : h("div.num.word", { className: "num word warn" }, noCal ? "No calibration" : c?.loaded ? "Far end loaded" : c?.alias ? "Too long" : "–")), h("div.side", good && h("div.muted", o.join(" ")))),
+      h("div.row", h("span", "COAX"), coaxPicker(again)),
+      set().customVf ? h("div.row", h("span", "VELOCITY FACTOR"), h("input.field", { value: set().customVf.toFixed(2), onchange: async (e) => { const v = parseFloat(e.target.value); if (v >= .3 && v <= 1) { await save({ customVf: v }); drawSide(); } else toast("A velocity factor is between 0.30 and 1.00.", true); again(); } })) : null,
+      h("div.row", h("span", "FAR END"), h("b", { className: c?.short ? "warn" : "" }, good ? (c.short ? "SHORT" : "OPEN") : "–")),
+      h("div.row", h("span", "DELAY (ONE WAY)"), h("b", good ? (c.delay / 2 * 1e9).toFixed(1) + " ns" : "–")),
+      note && h("p.note", { className: "note" + (c || noCal ? " warn" : "") }, note), cab && cab.cal !== "none" && cab.rough && h("p.note.warn", ((r) => r.length > 8 ? "These readings use the calibration stored on the NanoVNA. Calibrate here for better accuracy." : `Rough, because it uses the NanoVNA's own calibration: ${r.join(", ")}. Calibrate here for better accuracy.`)(cab.table.filter((t) => t.rough).map((t) => t.name)))),
+    h("div.wide.losses", h("table", h("thead", h("tr", h("th", "Band"), h("th", "MHz"), h("th", "Loss"), h("th", set().metres ? "per 100 m" : "per 100 ft"))), h("tbody", (cab?.table || []).map((t) => h("tr", h("td", t.name), h("td", (t.f / 1e6).toFixed(t.f < 1e8 ? 3 : 1)), h("td", { className: t.loss > 3 ? "warn" : "" }, t.loss < 0 ? "–" : t.loss.toFixed(2) + " dB"), h("td", t.loss < 0 || !good || m < .5 ? "–" : (t.loss * 100 / (set().metres ? m : m * 3.28084)).toFixed(2) + " dB"))))), !cab && h("p.note.muted", "Loss for every band appears here after MEASURE."))];
+  },
+  keys: () => [[set().metres ? "SHOW FEET" : "SHOW METERS", async () => { await save({ metres: !set().metres }); show("cable", true); }], null, ["CSV", async () => {
+    const m = 299792458 * vfNow() * cab.cable.delay / 2; const p = (v) => v < 0 ? "" : v.toFixed(3);
+    const lines = [["Length (m)", m.toFixed(3)], ["Velocity factor", vfNow()], ["Far end", cab.cable.short ? "short" : "open"], [], ["Band", "Frequency (Hz)", "Loss (dB)"], ...cab.table.map((t) => [t.name, t.f, p(t.loss)])];
+    try { savedTo(await api("savecsv", { name: (S.demo ? "DEMO-" : "") + "cable-loss", text: lines.map((l) => l.join(",")).join("\r\n") + "\r\n" })); } catch (e) { toast(e.message, true); }
+  }, { disabled: !cab || cab.cal === "none" }], ["MEASURE", async () => { cabBusy = true; show("cable", true); const r = await once("cable", {}); cabBusy = false; if (r) cab = r; if (vName === "cable") show("cable", true); }, { main: true }]],
+};
+
+// ---------------------------------------------------------------- Coax Test
+let cx = { step: 0, len: "" };
+VIEWS.coax = {
+  title: "Coax Test", needs: true,
+  help: ["Measures a cable's impedance (Z0) and, if you know its real length, its velocity factor (VF). Handy for unmarked coax and home-made lines.", "It measures with the far end open, then shorted: Z0 is the square root of Z open times Z short, so it needs no length or VF. Needs the HF calibration, and VHF / UHF for short cables.", "USE VF saves the measured velocity factor for Cable Check."],
+  range: () => [1.5e6, 31e6], enter() { cx = { step: 0, len: cx.len }; },
+  metres: () => { const v = parseFloat(cx.len); return v > 0 ? (set().metres ? v : v / 3.28084) : 0; },
+  mount() {
+    const u = set().metres ? "m" : "ft";
+    if (cx.step < 2) return h("div.wiz", h("div.body", h("span.lbl", `STEP ${cx.step + 1} OF 2`), h("h2", cx.busy ? "Measuring…" : cx.step ? "Now put a SHORT on the far end" : "Leave the far end OPEN"),
+      h("p", cx.step ? "Use a shorting plug, or tie the center pin to the shield. Then press MEASURE." : "Connect the cable to PORT 1 and leave the far end open, with nothing on it. Then press MEASURE."),
+      cx.step === 0 && h("div.row", { style: "padding-left:0" }, h("span", `CABLE LENGTH (${u}), IF YOU KNOW IT`), h("input.field", { value: cx.len, placeholder: "optional", oninput: (e) => { cx.len = e.target.value.replace(",", "."); } })), cx.err && h("div.box", cx.err)));
+    const lm = this.metres(), vf = lm && cx.delay ? 2 * lm / (299792458 * cx.delay) : 0, odd = vf && (vf < .3 || vf > 1); cx.vf = odd ? 0 : vf;
+    return h("div.left", h("div.hero", h("div", h("label", "IMPEDANCE (Z0)"), cx.z0 ? h("div.num", cx.z0.toFixed(cx.z0 < 100 ? 1 : 0), h("small", "Ω")) : h("div.num.word.warn", "Couldn't tell"))),
+      h("div.row", h("span", "VELOCITY FACTOR"), h("b", { className: odd ? "warn" : "acc" }, vf ? vf.toFixed(2) : "enter a length")), h("div.row", h("span", `LENGTH (YOURS, ${u})`), h("input.field", { value: cx.len, onchange: (e) => { cx.len = e.target.value.replace(",", "."); show("coax", true); } })), h("div.row", h("span", "DELAY (ONE WAY)"), h("b", (cx.delay / 2 * 1e9).toFixed(1) + " ns")),
+      h("p.note", { className: "note" + (odd || !cx.z0 ? " warn" : "") }, !cx.z0 ? "Try a longer cable, or check both ends." : odd ? "That velocity factor is unlikely (real coax is about 0.60 to 0.95): check the length you entered." : "Most coax is 50 or 75 Ω; twin-lead and ladder line are higher."), cx.cal === "h4" && h("p.note.warn", "Measured with the calibration stored on the NanoVNA. Calibrate HF here for better accuracy."));
+  },
+  async measure() { cx.busy = true; cx.err = ""; show("coax", true); busy = true; drawKeys(); try { const r = await api("coax", { step: cx.step ? "short" : "open" }); if (cx.step) { cx.z0 = r.z0; cx.step = 2; } else { cx.delay = r.cable.delay; cx.cal = r.cal; cx.step = 1; } } catch (e) { cx.err = e.message; } busy = false; cx.busy = false; if (vName === "coax") show("coax", true); },
+  keys() { return cx.step < 2 ? [cx.step === 1 && ["BACK", () => { cx.step = 0; cx.err = ""; show("coax", true); }], null, ["MEASURE", () => this.measure(), { main: true }]].filter((x) => x !== false) : [["MEASURE AGAIN", () => { cx = { step: 0, len: cx.len }; show("coax", true); }], null, cx.vf ? ["USE VF " + cx.vf.toFixed(2), async () => { await save({ customVf: +cx.vf.toFixed(2) }); show("cable"); }, { main: true }] : null].filter((x, i) => x || i === 1); },
+};
+
+// ---------------------------------------------------------------- Filter / S21
+let fS11 = true;
+VIEWS.filter = {
+  title: "Filter / S21", needs: true, chart: true,
+  help: ["Measures what passes from PORT 1 to PORT 2: filters, duplexers, attenuators, cable loss, chokes.", "Connect the input to PORT 1 and the output to PORT 2. The screen works out the filter type, its −3 dB points and the loss.",
+    "#CALIBRATION", "For accurate gain, calibrate the range with “Include PORT 2” ticked. That adds a THRU step: a cable joining the two ports.", "#AMPLIFIERS", "Never feed an amplifier's output into PORT 2 without an attenuator: it can damage the NanoVNA."],
+  range: () => [set().filterLo, set().filterHi], follow: (s) => s.filter.kind === "band-stop" ? s.filter.minF : s.filter.peakF,
+  job: () => ({ f0: set().filterLo, f1: set().filterHi, points: set().points, avg: set().avg, s21: true }),
+  tabs: () => h("button", { role: "tab", "aria-selected": "true" }, "S21 gain"),
+  mount() {
+    const ap = async (lo, hi) => { if (hi - lo < 1000) return toast("The high end must be above the low end.", true); marker = null; await save({ filterLo: lo, filterHi: hi }); show("filter", true); restart(); };
+    return [h("div.left", h("div.hero", { "data-tip": "LOOKS LIKE" }, h("div", h("label", "LOOKS LIKE"), h("div.num.word", { id: "fk" }, "–"), h("div.muted", { id: "fs" }))), row("INSERTION LOSS", "fl", "", "INSERTION LOSS"), row("−3 dB, LOW SIDE", "f1", "", "−3 dB, LOW SIDE"), row("−3 dB, HIGH SIDE", "f2", "", "−3 dB, HIGH SIDE"), row("WIDTH", "fw", "", "WIDTH"), row("CENTER", "fc", "", "CENTER"), row("Q", "fq", "", "Q (FILTER)"), row("DEEPEST", "fd", "", "DEEPEST"), h("p.note.warn", { id: "fn" })),
+      chartPane([h("label", h("input", { type: "checkbox", checked: fS11, onchange: (e) => { fS11 = e.target.checked; V.update(); } }), " S11"), freqField("flo", set().filterLo, (f) => ap(f, set().filterHi), "field.plain"), "to", freqField("fhi", set().filterHi, (f) => ap(set().filterLo, f), "field.plain"), "MHz"])];
+  },
+  rows(f) { const has = !["none", "flat"].includes(f.kind), q = (v) => has && v ? fFreq(v) : "–"; return { fl: f.kind === "none" ? "–" : (-f.peakDb).toFixed(2) + " dB at " + fFreq(f.peakF), f1: q(f.loF), f2: q(f.hiF), fw: q(f.width), fc: q(f.centerF), fq: has && f.q ? f.q.toFixed(2) : "–", fd: f.minDb < -75 ? "below −75 dB" : `${cap(f.minDb, 1)} dB at ${fFreq(f.minF)}` }; },
+  names: { none: "No signal", flat: "Passes all", "low-pass": "Low-pass", "high-pass": "High-pass", "band-pass": "Band-pass", "band-stop": "Band-stop" },
+  update() {
+    const f = last?.filter; paint({ kind: "s21", mk: markIndex(), showS11: fS11 }); drawKeys(); if (!$("fk")) return;
+    put("fk", f ? this.names[f.kind] : sweepErr || (paused ? "Paused" : "Sweeping…")); if (!f) { put("marks"); return; }
+    put("fs", f.kind === "none" ? "Nothing arrives at PORT 2. Check both connections." : "in this range");
+    for (const [k, v] of Object.entries(this.rows(f))) put(k, v);
+    put("fn", last.cal.kind === "ok" && last.cal.thru ? "" : last.cal.kind === "h4" ? "Uses the calibration stored on the NanoVNA, which may not cover this range or PORT 2." : "No PORT 2 calibration for this range: gain is only rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
+    const i = markIndex(), g = last.s21[i];
+    put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(dbOf(g), 2) + " dB"), box("S21 PHASE", cap(Math.atan2(g[1], g[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
+  },
+  keys() { const n = `S21-${(set().filterLo / 1e6).toFixed(2)}-${(set().filterHi / 1e6).toFixed(2)}MHz`; return [pauseKey(), null, ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21. The NanoVNA cannot measure S12 and S22, so they are zero." }], ["CSV", () => exportAs("csv", last, n), ready()], ["REPORT", () => { const r = this.rows(last.filter); report(last, { kind: "s21", mk: markIndex(), showS11: fS11 }, n, "Filter: " + this.names[last.filter.kind].toLowerCase(), [["Insertion loss", r.fl], ["−3 dB, low side", r.f1], ["−3 dB, high side", r.f2], ["Width", r.fw], ["Center", r.fc], ["Q", r.fq], ["Deepest", r.fd]]); }, { main: true, ...ready() }]]; },
+};
+
+// ---------------------------------------------------------------- Saved Results
+VIEWS.saved = {
+  title: "Saved Results", help: ["Results you saved in Antenna Check. COMPARE lays the saved curve under a live sweep of the same band: before and after a trim, a storm or a new feedline.", "Type a note beside a result to remember what it was."],
+  mount() {
+    const l = [...(S.savedList || [])].reverse();
+    return h("div.wide.list", l.map((r) => h("div.item", h("strong", S.bands[r.band].name), h("span.muted", r.created), h("input.field.plain", { value: r.note, placeholder: "Add a note", onchange: async (e) => { r.note = e.target.value; await api("results", { id: r.id, note: r.note }).catch((q) => toast(q.message, true)); } }),
+      h("span.end", stars(r.tSwr), h("span", { className: r.tSwr <= 1.5 ? "good" : r.tSwr > 2 ? "warn" : "" }, `${fSwr(r.tSwr)} at ${fFreq(r.target)}`), h("span.muted", `best ${fSwr(r.swr)} · ${fFreq(r.fDip)}`),
+        h("button.key", { onclick: async () => { await save({ band: r.band }); S.target = r.target; compare = r; V?.leave?.(); V = null; last = null; marker = null; const c = compare; vName = "check"; show("check", true); compare = c; V.update(); } }, "COMPARE"),
+        h("button.key", { onclick: () => exportAs("s1p", { ...r, at: r.created, cal: { kind: "ok", name: r.cal.replace("calibration: ", "") } }, `${S.bands[r.band].name}-saved-${r.id}`) }, "S1P"),
+        h("button.key", { title: "Delete", onclick: () => ask("Delete this result?", `${S.bands[r.band].name}, ${r.created}. This can't be undone.`, "DELETE", async () => { await api("results", { delete: r.id }); await loadSaved(); show("saved", true); }) }, "DELETE")))),
+    !l.length && h("p.note", "Nothing saved yet. In Antenna Check, press SAVE to keep a result to compare against later."));
+  },
+};
+
+// ---------------------------------------------------------------- Calibrate
+let wiz = null, calSel = 0, calBand = 0, calThru = false, calCustom = [1e6, 60e6];
+const PARTS = ["OPEN", "SHORT", "LOAD", "THRU"];
+const WARN = { 1: "That reads like an OPEN.", 2: "That reads like a SHORT.", 3: "That reads like a LOAD.", 4: "The part at the OPEN step was probably not the OPEN.", 5: "OPEN and SHORT read alike, so this can't give a calibration. Start again from the OPEN.", 6: "Hardly any signal reached PORT 2. Check that the cable joins PORT 1 and PORT 2." };
+const svg = (html) => { const d = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 330" font-family="Hyper" role="img" aria-label="NanoVNA with the ports on top; PORT 1 is on the right">${html}</svg>`, "image/svg+xml"); return document.importNode(d.documentElement, true); };
+function portPicture(thru) {
+  const port = (x, on) => `<rect x="${x - 11}" y="104" width="22" height="30" fill="${on ? "var(--accent)" : "var(--edge)"}"/><rect x="${x - 17}" y="118" width="34" height="9" fill="${on ? "var(--accent)" : "var(--edge)"}"/>`;
+  return svg(`<rect x="36" y="134" width="178" height="186" fill="var(--panel)" stroke="var(--edge)" stroke-width="2"/><rect x="54" y="168" width="142" height="134" fill="var(--bg)" stroke="var(--edge)"/><path d="M62 190C95 194 108 270 125 270S155 194 188 190" fill="none" stroke="var(--trace)" stroke-width="3"/>
+    ${port(82, thru)}${port(168, true)}<text x="82" y="156" text-anchor="middle" font-size="14" fill="var(--muted)">PORT 2</text><text x="168" y="156" text-anchor="middle" font-size="14" font-weight="700" fill="var(--accent-text)">PORT 1</text>` +
+    (thru ? `<path d="M82 100C82 20 168 20 168 100" fill="none" stroke="var(--accent)" stroke-width="9"/>` : `<path d="M158 8h20v52h16L168 94L142 60h16z" fill="var(--accent)"/>`));
+}
+VIEWS.cal = {
+  title: "Calibrate", needs: true,
+  help: ["You need the OPEN, SHORT and LOAD that came with the NanoVNA. It takes about a minute, and every band in the range is then ready to measure. If you attach the wrong part, DipDesk tells you.",
+    "Calibrations are kept on this PC. Nothing is written to the NanoVNA, and its own calibration stays as it is.", "#WHEN TO REDO IT", "Calibrate again if you add a cable or adapter between the NanoVNA and what you measure, or if readings of the LOAD drift away from 1.00.",
+    "#PORT 2", "Tick Include PORT 2 for filters and other S21 measurements. It adds a step with a cable joining both ports."],
+  enter() { wiz = null; calBand = set().band; }, leave() { if (wiz && !wiz.done) api("cal/cancel", {}).catch(() => {}); wiz = null; },
+  options() { const b = S.bands[calBand], v = viewRange(b); return [...S.calRanges, { name: b.name, label: "One band only", band: true, lo: Math.max(5e4, Math.round(v[0])), hi: Math.min(1.5e9, Math.round(v[1])) }, { name: "", label: "Custom range", lo: calCustom[0], hi: calCustom[1], custom: true }]; },
+  mount() {
+    if (wiz) return this.wizard();
+    const opts = this.options(), mhz = (v) => +(v / 1e6).toFixed(3), re = () => show("cal", true);
+    return h("div.split.wide", h("div.wide.list", h("h3", "WHAT TO CALIBRATE"), opts.map((o, i) => o.band ? h("div.item", { className: "item pick" + (i === calSel ? " sel" : ""), onclick: () => { if (calSel !== i) { calSel = i; re(); } } }, h("strong", o.label),
+        h("select.field", { id: "calband", "aria-label": "Band to calibrate", onclick: (e) => e.stopPropagation(), onchange: (e) => { calBand = +e.target.value; calSel = i; re(); $("calband").focus(); } }, bandOptions(calBand)),
+        h("span.end.muted", `${mhz(o.lo)} to ${mhz(o.hi)} MHz`)) : h("button.item", { className: "item" + (i === calSel ? " sel" : ""), onclick: () => { calSel = i; re(); } }, h("strong", o.label), h("span.end.muted", `${mhz(o.lo)} to ${mhz(o.hi)} MHz`))),
+      opts[calSel].custom && h("div.row", h("span", "RANGE (MHz)"), h("span", freqField("k0", calCustom[0], (f) => { calCustom[0] = f; re(); }), " to ", freqField("k1", calCustom[1], (f) => { calCustom[1] = f; re(); }))),
+      h("label.row", { style: "cursor:pointer" }, h("input", { type: "checkbox", checked: calThru, onchange: (e) => { calThru = e.target.checked; }, style: "width:20px;height:20px" }), h("b", { style: "margin-left:0;text-align:left" }, "Include PORT 2, for filters and S21 (needs a cable to join the ports)")),
+      h("p.note", "You need the OPEN, SHORT and LOAD from the kit. It takes about a minute, and every band in the range is then ready to measure.")),
+    h("div.left", { style: "border-right:0;border-left:1px solid var(--edge);width:440px" }, h("h3", "SAVED ON THIS PC"), S.cals.map((c) => h("div.item", h("div", h("strong", c.name), h("div.muted", `${mhz(c.lo)} to ${mhz(c.hi)} MHz · ${c.created.slice(0, 10)}`), h("div.muted", c.hasThru ? "PORT 1 and PORT 2" : "PORT 1")), h("span.end", h("button.key", { onclick: () => ask("Delete this calibration?", `${c.name}, ${mhz(c.lo)} to ${mhz(c.hi)} MHz. You would have to calibrate that range again.`, "DELETE", async () => { try { await api("cal/delete", { id: c.id }); } catch (e) { toast(e.message, true); } await refresh(); re(); }) }, "DELETE")))),
+      !S.cals.length && h("p.note", S.device?.ownCal ? "None yet. Until then DipDesk uses the calibration stored on the NanoVNA. It can't see which range that covers, so treat those readings as rough." : "None yet, and the NanoVNA has none of its own in use. Readings can't be trusted until you calibrate.")));
+  },
+  wizard() {
+    const steps = wiz.thru ? 4 : 3, p = PARTS[wiz.step];
+    if (wiz.done) { const in_ = S.bands.filter((b) => b.lo >= wiz.r.lo && b.hi <= wiz.r.hi); return h("div.wiz", h("div.body", h("span.lbl", wiz.r.name), h("h2.good", "Calibration saved"), h("p", in_.length ? "Ready to measure: " + in_.map((b) => b.name).join(", ") + "." : "Ready to measure in this range."), h("p", "To check it, leave the LOAD on PORT 1 and open Antenna Check: it should read close to 1.00."))); }
+    return h("div.wiz", portPicture(wiz.step === 3), h("div.body", h("span.lbl", `${wiz.r.name}  ·  STEP ${wiz.step + 1} OF ${steps}`), h("h2", wiz.busy ? "Measuring…" : wiz.step === 3 ? "Join PORT 1 and PORT 2" : "Attach the " + p),
+      h("p", wiz.step === 3 ? "Connect a cable from PORT 1 to PORT 2. Then press MEASURE." : `Screw the ${p} onto PORT 1 (it may be marked CH0 or S11). Finger-tight is enough.${wiz.step === 2 && wiz.thru ? " Leave PORT 2 empty." : ""}`),
+      PARTS.slice(0, steps).map((q, i) => h("div.item", { className: "item" + (i === wiz.step ? " sel" : "") }, h("span.muted", i + 1), h("strong", q), h("span.end", { className: "end " + (i < wiz.step ? "good" : "muted") }, i < wiz.step ? "done" : i === wiz.step ? "now" : ""))),
+      wiz.warn && h("div.box", WARN[wiz.warn] + (wiz.warn < 4 || wiz.warn === 6 ? ` Attach the ${p} and measure again.` : "")), S.demo && h("p", "In the demo, choose the part in the bar at the top."), !wiz.warn && wiz.step < 3 && h("p.muted", "The parts are usually stamped O, S and L. A wrong part is caught at the next step.")));
+  },
+  async begin() { const o = this.options()[calSel], r = await once("cal/begin", { name: o.custom ? `${+(o.lo / 1e6).toFixed(2)}-${+(o.hi / 1e6).toFixed(2)} MHz` : o.name, lo: o.lo, hi: o.hi, thru: calThru }); if (r) { wiz = { r: r.range, step: 0, thru: calThru, band: o.band ? calBand : null }; show("cal", true); } },
+  async measure(accept) {
+    wiz.busy = true; wiz.warn = 0; show("cal", true); const w = wiz, r = await once("cal/measure", { accept: !!accept }); w.busy = false;
+    if (wiz !== w || vName !== "cal") return;
+    if (r?.done) { wiz.done = true; await refresh(); } else if (r) { wiz.step = r.step; wiz.warn = r.warn; }
+    show("cal", true);
+  },
+  async redo() { await once("cal/redo", {}); wiz.step = 0; wiz.warn = 0; show("cal", true); },
+  keys() {
+    if (!wiz) return [null, ["START", () => this.begin(), { main: true }]];
+    if (wiz.done) return [["CALIBRATE ANOTHER", () => { wiz = null; show("cal", true); }], null, ["ANTENNA CHECK", () => wiz.band === null ? show("check") : setBand(wiz.band), { main: true }]];
+    const out = [["CANCEL", () => { this.leave(); show("cal", true); }], null];
+    if (wiz.warn === 4 || wiz.warn === 5) out.push(wiz.warn === 4 && ["IGNORE", () => this.measure(true)], ["REDO OPEN", () => this.redo(), { main: true }]);
+    else out.push(wiz.warn && ["IGNORE", () => this.measure(true)], [wiz.busy ? "MEASURING" : wiz.warn ? "MEASURE AGAIN" : "MEASURE", () => this.measure(), { main: true, disabled: wiz.busy }]);
+    return out.filter((x) => x === null || x);
+  },
+};
+
+// ---------------------------------------------------------------- Settings
+const THEMES = ["DT (black and yellow)", "Night red", "Daylight", "Phosphor green", "Colorblind-safe"];
+VIEWS.settings = {
+  title: "Settings", mount() {
+    const re = async (p) => { await save(p); await refresh(); show("settings", true); }, sel = (o, v, f) => h("select.field", { onchange: (e) => f(+e.target.value) }, o.map(([k, t]) => h("option", { value: k, selected: k === v }, t)));
+    const r = (t, c, n) => h("div.row", { style: "min-height:56px" }, h("div", h("b", t), n && h("div.muted", { style: "font-size:14px" }, n)), c);
+    return h("div.wide", { style: "max-width:860px" }, r("Theme", sel(THEMES.map((t, i) => [i, t]), set().theme, (v) => re({ theme: v }))),
+      r("Reference impedance", sel([[50, "50 Ω"], [75, "75 Ω"]], set().ref, (v) => re({ ref: v })), "75 Ω is for TV coax and 75 Ω antennas. Still calibrate with the usual 50 Ω LOAD."),
+      r("ITU region", sel([[1, "1: Europe, Africa"], [2, "2: Americas"], [3, "3: Asia-Pacific"]], set().region, (v) => { S.target = 0; re({ region: v }); }), "Sets band edges and Antenna Check's MODE targets."),
+      r("Lengths", sel([[0, "Feet"], [1, "Meters"]], +set().metres, (v) => re({ metres: !!v }))),
+      r("Tool tips", h("input", { id: "tipsbox", type: "checkbox", "aria-label": "Tool tips", checked: set().tips, style: "width:20px;height:20px", onchange: (e) => re({ tips: e.target.checked }) }), "Short explanations that appear when the mouse rests on a reading or button."),
+      r("Graph readout", h("input", { id: "readbox", type: "checkbox", "aria-label": "Graph readout", checked: set().readout, style: "width:20px;height:20px", onchange: (e) => re({ readout: e.target.checked }) }), "Frequency and value under the mouse on any graph."),
+      r("Connect by itself when the NanoVNA is plugged in", h("input", { type: "checkbox", checked: set().autoConnect, style: "width:20px;height:20px", onchange: (e) => re({ autoConnect: e.target.checked }) })),
+      r("Exported files", h("button.key", { onclick: () => api("reveal", { what: "files" }) }, "OPEN FOLDER"), S.outDir), r("Calibrations and saved results", h("button.key", { onclick: () => api("reveal", { what: "data" }) }, "OPEN FOLDER"), "Copy this folder to back them up. " + S.dataDir),
+      h("p.note", h("b", `${S.app} ${S.version}`), h("br"), "Based on DipStick by Dude Tested and Friends, and NanoVNA-D by DiSlord. An independent project, not made or endorsed by them. Free software under the GNU GPL v3, with no warranty."));
+  },
+};
+
+// ---------------------------------------------------------------- start
+(async () => {
+  try { await refresh(); } catch { document.body.textContent = "Open DipDesk from its own window."; return; }
+  await loadSaved(); show("check"); loop(); watch(); progressLoop();
+})();

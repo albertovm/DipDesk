@@ -1,0 +1,25 @@
+//go:build !windows
+
+package main
+
+// Enough to develop and test away from Windows: demo mode and the interface.
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+type PortInfo struct {
+	Name string `json:"name"`
+	H4   bool   `json:"h4"`
+}
+
+func listPorts() []PortInfo                { return []PortInfo{} }
+func openSerial(name string) (Port, error) { return nil, errors.New("USB needs the Windows build") }
+func runWindow(string, string) bool        { return false }
+func showError(s string)                   { fmt.Fprintln(os.Stderr, s) }
+func openURL(u string) error               { return exec.Command("xdg-open", u).Start() }
+func openFolder(d string) error            { return nil }
+func documentsDir() string                 { h, _ := os.UserHomeDir(); return h }

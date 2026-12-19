@@ -1,0 +1,186 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"unsafe"
+
+	webview2 "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/webviewloader"
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
+
+// ---------------------------------------------------------------------------
+// Serial port
+
+type PortInfo struct {
+	Name string `json:"name"`
+	H4   bool   `json:"h4"` // its USB ID is the NanoVNA's
+}
+
+var reCom = regexp.MustCompile(`^COM\d{1,3}$`)
+
+// listPorts returns the COM ports present now, NanoVNAs first.
+func listPorts() []PortInfo {
+	out := []PortInfo{}
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DEVICEMAP\SERIALCOMM`, registry.QUERY_VALUE)
+	if err != nil {
+		return out
+	}
+	defer k.Close()
+	names, _ := k.ReadValueNames(0)
+	nano := nanoPorts()
+	for _, n := range names {
+		if v, _, err := k.GetStringValue(n); err == nil && reCom.MatchString(v) {
+			out = append(out, PortInfo{v, nano[v]})
+		}
+	}
+	num := func(p PortInfo) int { n, _ := strconv.Atoi(p.Name[3:]); return n }
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].H4 != out[j].H4 {
+			return out[i].H4
+		}
+		return num(out[i]) < num(out[j])
+	})
+	return out
+}
+
+// nanoPorts finds every COM number Windows ever gave a USB 0483:5740 device,
+// the ID the NanoVNA-H and H4 use.
+func nanoPorts() map[string]bool {
+	m := map[string]bool{}
+	const base = `SYSTEM\CurrentControlSet\Enum\USB\VID_0483&PID_5740`
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, base, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return m
+	}
+	defer k.Close()
+	subs, _ := k.ReadSubKeyNames(0)
+	for _, s := range subs {
+		p, err := registry.OpenKey(registry.LOCAL_MACHINE, base+`\`+s+`\Device Parameters`, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		if v, _, err := p.GetStringValue("PortName"); err == nil {
+			m[v] = true
+		}
+		p.Close()
+	}
+	return m
+}
+
+type winPort struct{ h windows.Handle }
+
+func openSerial(name string) (Port, error) {
+	if !reCom.MatchString(name) {
+		return nil, errors.New("pick a COM port")
+	}
+	p, _ := windows.UTF16PtrFromString(`\\.\` + name)
+	h, err := windows.CreateFile(p, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, 0, 0)
+	switch {
+	case errors.Is(err, windows.ERROR_ACCESS_DENIED), errors.Is(err, windows.ERROR_SHARING_VIOLATION):
+		return nil, fmt.Errorf("%s is in use by another program. Close NanoVNA Saver or anything else using the NanoVNA, then try again", name)
+	case errors.Is(err, windows.ERROR_FILE_NOT_FOUND):
+		return nil, fmt.Errorf("%s is gone. Check the USB cable and that the NanoVNA is switched on", name)
+	case err != nil:
+		return nil, fmt.Errorf("could not open %s: %w", name, err)
+	}
+	dcb := windows.DCB{}
+	dcb.DCBlength = uint32(unsafe.Sizeof(dcb))
+	if err = windows.GetCommState(h, &dcb); err == nil {
+		dcb.BaudRate, dcb.ByteSize, dcb.Parity, dcb.StopBits = 115200, 8, windows.NOPARITY, windows.ONESTOPBIT
+		dcb.Flags = 1 | 0x10 | 0x1000 // binary, DTR on, RTS on, no flow control
+		err = windows.SetCommState(h, &dcb)
+	}
+	if err == nil { // a read returns what is there at once, or nothing after 50 ms
+		err = windows.SetCommTimeouts(h, &windows.CommTimeouts{
+			ReadIntervalTimeout: 0xFFFFFFFF, ReadTotalTimeoutMultiplier: 0xFFFFFFFF, ReadTotalTimeoutConstant: 50,
+			WriteTotalTimeoutConstant: 2000})
+	}
+	if err != nil {
+		windows.CloseHandle(h)
+		return nil, fmt.Errorf("could not set up %s: %w", name, err)
+	}
+	windows.SetupComm(h, 65536, 4096)
+	windows.PurgeComm(h, windows.PURGE_RXCLEAR|windows.PURGE_TXCLEAR)
+	return &winPort{h}, nil
+}
+
+func (p *winPort) Read(b []byte) (int, error) {
+	var n uint32
+	err := windows.ReadFile(p.h, b, &n, nil)
+	if err == windows.ERROR_TIMEOUT {
+		err = nil
+	}
+	return int(n), err
+}
+
+func (p *winPort) Write(b []byte) (int, error) {
+	var n uint32
+	err := windows.WriteFile(p.h, b, &n, nil)
+	if err == nil && int(n) < len(b) {
+		err = errors.New("write timed out")
+	}
+	return int(n), err
+}
+
+func (p *winPort) Close() error { return windows.CloseHandle(p.h) }
+
+// ---------------------------------------------------------------------------
+// Window and shell
+
+func runWindow(url, data string) bool {
+	if v, err := webviewloader.GetInstalledVersion(); err != nil || v == "" {
+		return false
+	}
+	w := webview2.NewWithOptions(webview2.WebViewOptions{
+		AutoFocus: true,
+		DataPath:  filepath.Join(data, "webview"),
+		WindowOptions: webview2.WindowOptions{
+			Title: appName, Width: 1360, Height: 860, IconId: 1, Center: true,
+		},
+	})
+	if w == nil {
+		return false
+	}
+	defer w.Destroy()
+	w.SetSize(1080, 700, webview2.HintMin)
+	w.Navigate(url)
+	w.Run()
+	return true
+}
+
+func showError(s string) {
+	t, _ := windows.UTF16PtrFromString(s)
+	c, _ := windows.UTF16PtrFromString(appName)
+	windows.MessageBox(0, t, c, windows.MB_OK|windows.MB_ICONERROR)
+}
+
+func openURL(u string) error {
+	v, _ := windows.UTF16PtrFromString("open")
+	p, err := windows.UTF16PtrFromString(u)
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, v, p, nil, nil, windows.SW_SHOWNORMAL)
+}
+
+func openFolder(d string) error { // explorer returns 1 even when it works
+	return exec.Command("explorer.exe", strings.ReplaceAll(d, "/", `\`)).Start()
+}
+
+func documentsDir() string {
+	if d, err := windows.KnownFolderPath(windows.FOLDERID_Documents, 0); err == nil {
+		return d
+	}
+	h, _ := os.UserHomeDir()
+	return h
+}
