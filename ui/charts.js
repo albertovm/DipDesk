@@ -106,7 +106,7 @@ function frame(c, w, h, p, o) {
       c.globalAlpha = 1; c.textAlign = "left"; c.textBaseline = "top";
       // Second shading: the part of the band for the chosen mode, named at its widest piece
       const segs = (o.segs || []).map((s) => ({ ...s, a: Math.max(L, x(s.lo)), b: Math.min(w - R, x(s.hi)) })).filter((s) => s.b > s.a - 1);
-      for (const s of segs) { c.globalAlpha = .26; c.fillStyle = p.accent; c.fillRect(s.a, T, Math.max(3, s.b - s.a), ph); c.globalAlpha = 1; }
+      for (const s of segs) { c.globalAlpha = p.shade ? .5 : .26; c.fillStyle = p.shade || p.accent; c.fillRect(s.a, T, Math.max(3, s.b - s.a), ph); c.globalAlpha = 1; }
       if (segs.length) {
         const s = segs.reduce((m, q) => q.b - q.a > m.b - m.a ? q : m), t = o.modeName + (s.spot ? " calling" : ""), tw = c.measureText(t).width;
         c.fillStyle = p.strong; c.textBaseline = "bottom"; c.fillText(t, Math.max(L + (o.legend ? 150 : 0), Math.min(w - R - tw, (s.a + s.b - tw) / 2)), T - 2); c.textBaseline = "top"; // above the graph, clear of the lines
@@ -117,7 +117,7 @@ function frame(c, w, h, p, o) {
   c.textAlign = "left"; c.textBaseline = "bottom";
   for (const b of bands) { // at least a sliver each
     const a = x(b.lo), bw = Math.max(3, x(b.hi) - a);
-    c.fillStyle = p.accent; c.globalAlpha = .24; c.fillRect(a, T, bw, ph); c.globalAlpha = 1;
+    c.fillStyle = p.shade || p.accent; c.globalAlpha = p.shade ? .4 : .24; c.fillRect(a, T, bw, ph); c.globalAlpha = 1; c.fillStyle = p.accent;
     c.fillText(b.name, b.lx, T - 4 - b.k * 17);
   }
   c.textBaseline = "middle"; c.textAlign = "right";

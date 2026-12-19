@@ -170,7 +170,7 @@ VIEWS.check = {
   report() {
     const r = checkRows(last), t = trimHint(last);
     report(last, chartOpts({ band: band(), target: target(), ref: refCurve(), ...modeShade() }), band().name + "-report", `${band().name} antenna check`,
-      [["Target", fFreq(target()) + (set().mode && band().modes[set().mode] ? ", " + S.modes[set().mode] : "")], ["SWR at target", last.check.open ? "no load" : `${fSwr(r.tSwr)}  ${verdict(r.tSwr)[0]}`], ["Best SWR", last.check.open ? "–" : r.best], ["Most resonant frequency", last.check.open ? "–" : r.reso], ["Impedance at target", r.z], ["2:1 width", r.width], ["SWR at band edges", r.edges], ["Trim", t[0].replace(/^[▼▲✓] /, "") || "–"], ["Reference", set().ref + " Ω"]]);
+      [["Target", fFreq(target()) + (set().mode && band().modes[set().mode] ? ", " + S.modes[set().mode] : "")], ["SWR at target", last.check.open ? "no load" : `${fSwr(r.tSwr)}  ${verdict(r.tSwr)[0]}`, last.check.open ? "warn" : verdict(r.tSwr)[1]], ["Best SWR", last.check.open ? "–" : r.best], ["Most resonant frequency", last.check.open ? "–" : r.reso, !last.check.open && r.pure ? "good" : ""], ["Impedance at target", r.z], ["2:1 width", r.width], ["SWR at band edges", r.edges], ["Trim", t[0].replace(/^[▼▲✓] /, "") || "–"], ["Reference", set().ref + " Ω"]]);
   },
 };
 
@@ -262,7 +262,7 @@ VIEWS.multi = {
     if (mView !== "sweep") return [["SCAN", () => this.scanList(), { main: true, disabled: mNow >= 0 }]];
     const n = slug(S.groups[mGroup]) + "-sweep", no = { disabled: !mWide.s11 };
     return [["SCAN", () => this.sweepAll(), { main: true }], null, ["S1P", () => exportAs("s1p", last, n), no], ["CSV", () => exportAs("csv", last, n), no],
-      ["REPORT", () => report(last, this.opts(), n, S.groups[mGroup] + " in a single sweep", this.best().map((q) => [q.b.name, q.swr >= 5 ? "HIGH" : `${fSwr(q.swr)} at ${fFreq(q.f)}`])), no]];
+      ["REPORT", () => report(last, this.opts(), n, S.groups[mGroup] + " in a single sweep", this.best().map((q) => [q.b.name, q.swr >= 5 ? "HIGH" : `${fSwr(q.swr)} at ${fFreq(q.f)}`, q.swr <= 1.5 ? "good" : q.swr > 2 ? "warn" : ""])), no]];
   },
 };
 

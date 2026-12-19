@@ -284,19 +284,27 @@ async function exportAs(kind, s, name) {
 }
 function savedTo(r) { toast("Saved " + r.name, false, ["OPEN FOLDER", () => api("reveal", { what: "files" })]); }
 
-// A one-page picture on white: title, readings, chart
+// A one-page picture: DipDesk's black and yellow on a white page, so it prints well.
+// Yellow is for areas only; text and lines use darker tones that show on white.
+const PAPER = { bg: "#ffffff", panel: "#f6f4ec", text: "#1a1a1a", strong: "#000000", muted: "#5e5a4e", para: "#2a2a2a", edge: "#8a8576", rule: "#e4e0d2",
+  accent: "#806000", shade: "#ffd000", good: "#0b7a3b", warn: "#b85000", trace: "#1a1a1a", fill: "#fff9df", limit: "#3f9a66", star: "#e6a500" };
+// rows: [label, value, "good" or "warn"]
 async function report(s, o, name, title, rows) {
   if (!s) return toast("Wait for a sweep first.", true);
-  const W = 1600, H = 1000, cv = h("canvas"), c = cv.getContext("2d"); cv.width = W * 2; cv.height = H * 2; c.scale(2, 2);
-  const tmp = h("div", { hidden: true }); tmp.dataset.theme = "2"; document.body.append(tmp); const p = palette(tmp); tmp.remove();
-  c.fillStyle = p.bg; c.fillRect(0, 0, W, H); c.fillStyle = p.accent; c.fillRect(0, 0, W, 10);
-  c.textBaseline = "alphabetic"; c.fillStyle = p.strong; c.font = `700 40px ${FONT}`; c.fillText(title, 50, 78);
-  c.font = `20px ${FONT}`; c.fillStyle = p.muted; c.fillText(`${s.at}   ·   ${"NanoVNA"}   ·   ${s.s11.length} points   ·   ${calNote(s.cal)}`, 50, 112);
-  if (S.demo) { c.fillStyle = p.warn; c.font = `700 24px ${FONT}`; c.textAlign = "right"; c.fillText("SIMULATED DEMO DATA", W - 50, 78); c.textAlign = "left"; }
-  let y = 170;
-  for (const [k, v] of rows) { c.font = `18px ${FONT}`; c.fillStyle = p.muted; c.fillText(k, 50, y); c.font = `600 26px ${FONT}`; c.fillStyle = p.strong; c.fillText(v, 50, y + 31, 320); y += 76; }
-  c.save(); c.translate(390, 140); drawChart(c, W - 430, H - 200, p, s, o); c.restore();
-  c.textAlign = "left"; c.textBaseline = "alphabetic"; c.font = `16px ${FONT}`; c.fillStyle = p.muted; c.fillText(`${S.app} ${S.version}`, 50, H - 24);
+  const W = 1600, H = 1000, p = PAPER, cv = h("canvas"), c = cv.getContext("2d"); cv.width = W * 2; cv.height = H * 2; c.scale(2, 2);
+  c.fillStyle = p.bg; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#000"; c.fillRect(0, 0, W, 112); c.fillStyle = p.shade; c.fillRect(0, 112, W, 5); c.fillRect(0, 0, 112, 112);
+  c.strokeStyle = "#000"; c.lineWidth = 12; c.beginPath(); c.moveTo(14, 25); c.bezierCurveTo(38, 28, 42, 84, 58, 84); c.bezierCurveTo(74, 84, 77, 32, 98, 25); c.stroke(); // the app's icon
+  c.textBaseline = "alphabetic"; c.fillStyle = p.shade; c.font = `700 40px ${FONT}`; c.fillText(title, 140, 56);
+  c.font = `20px ${FONT}`; c.fillStyle = "#cfcfcf"; c.fillText(`${s.at}   ·   NanoVNA   ·   ${s.s11.length} points   ·   ${calNote(s.cal)}`, 140, 90);
+  if (S.demo) { c.fillStyle = "#ff9e1b"; c.font = `700 24px ${FONT}`; c.textAlign = "right"; c.fillText("SIMULATED DEMO DATA", W - 50, 54); c.textAlign = "left"; }
+  const step = Math.min(84, 800 / rows.length); let y = 142;
+  for (const [k, v, tone] of rows) {
+    if (tone) { c.fillStyle = p.panel; c.fillRect(36, y, 324, step - 6); c.fillStyle = tone === "good" ? p.good : p.warn; c.fillRect(36, y, 6, step - 6); }
+    c.font = `18px ${FONT}`; c.fillStyle = p.muted; c.fillText(k, 56, y + 25); c.font = `600 26px ${FONT}`; c.fillStyle = tone ? p[tone] : p.strong; c.fillText(v, 56, y + 56, 298); y += step;
+  }
+  c.save(); c.translate(390, 138); drawChart(c, W - 430, H - 200, p, s, o); c.restore();
+  c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = p.rule; c.fillRect(0, H - 48, W, 1); c.font = `16px ${FONT}`; c.fillStyle = p.muted; c.fillText(`${S.app} ${S.version}`, 56, H - 19);
   try { savedTo(await api("save", { name: (S.demo ? "DEMO-" : "") + name, png: cv.toDataURL("image/png") })); } catch (e) { toast(e.message, true); }
 }
 

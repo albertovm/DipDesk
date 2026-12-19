@@ -1,4 +1,4 @@
-# DipDesk 0.2.5
+# DipDesk 0.2.6
 
 A Windows app for the NanoVNA-H4, in the style of the DipStick firmware. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
@@ -55,7 +55,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.2.5 installer/dipdesk.nsi
+    makensis -DVERSION=0.2.6 installer/dipdesk.nsi
 
 Everything the app itself needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as an H4 on standard input and output.
 
