@@ -36,7 +36,7 @@ VIAddVersionKey "LegalCopyright" "GNU GPL v3 or later"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install DipDesk ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "DipDesk is an antenna analyzer app for the NanoVNA-H4.$\r$\n$\r$\nIf DipDesk is open, close it first. Calibrations, saved results and settings from an earlier version are kept.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "DipDesk is an antenna analyzer app for the NanoVNA.$\r$\n$\r$\nIf DipDesk is open, close it first. Calibrations, saved results and settings from an earlier version are kept.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_BUTTON "&Next >"
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "DipDesk is free software. You don't have to accept the license to use it, only to share or change it."
@@ -87,7 +87,7 @@ Section "DipDesk" SecMain
   File /oname=LICENSE.txt "../LICENSE"
   File /oname=README.txt "../README.md"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\DipDesk.lnk" "$INSTDIR\DipDesk.exe" "" "$INSTDIR\DipDesk.exe" 0 SW_SHOWNORMAL "" "Antenna analyzer for the NanoVNA-H4"
+  CreateShortcut "$SMPROGRAMS\DipDesk.lnk" "$INSTDIR\DipDesk.exe" "" "$INSTDIR\DipDesk.exe" 0 SW_SHOWNORMAL "" "Antenna analyzer for the NanoVNA"
   WriteRegStr HKCU "${UNINST}" "DisplayName" "DipDesk"
   WriteRegStr HKCU "${UNINST}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST}" "DisplayIcon" "$INSTDIR\DipDesk.exe"
@@ -104,7 +104,7 @@ Section "DipDesk" SecMain
 SectionEnd
 
 Section "Desktop shortcut" SecDesk
-  CreateShortcut "$DESKTOP\DipDesk.lnk" "$INSTDIR\DipDesk.exe" "" "$INSTDIR\DipDesk.exe" 0 SW_SHOWNORMAL "" "Antenna analyzer for the NanoVNA-H4"
+  CreateShortcut "$DESKTOP\DipDesk.lnk" "$INSTDIR\DipDesk.exe" "" "$INSTDIR\DipDesk.exe" 0 SW_SHOWNORMAL "" "Antenna analyzer for the NanoVNA"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
