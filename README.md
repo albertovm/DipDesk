@@ -1,4 +1,4 @@
-# DipDesk 0.3.0
+# DipDesk 0.3.1
 
 A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
@@ -35,6 +35,8 @@ Needs 64-bit Windows 10 or 11. The window uses Microsoft Edge WebView2, which Wi
 3. Unplug the NanoVNA if it was plugged in, then plug it back in. Start DipDesk from the menu, or type `dipdesk`.
 
 DipDesk opens in its own window if Chromium, Chrome, Edge or Brave is installed, and in your web browser if not. The package lets whoever is sitting at the computer use the NanoVNA. If you're told the account is not allowed to, such as over a remote connection, type `sudo usermod -aG dialout $USER` and restart.
+
+On a small screen, such as a 1280 x 720 handheld, DipDesk uses a tighter layout. If the text is too small, hold Ctrl and press + to enlarge it, or Ctrl and 0 to put it back.
 
 To remove it: `sudo apt remove dipdesk`. Your calibrations stay in `~/.config/DipDesk`.
 
@@ -74,7 +76,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.3.0 installer/dipdesk.nsi
+    makensis -DVERSION=0.3.1 installer/dipdesk.nsi
 
 To make the Debian packages, on Linux, run:
 

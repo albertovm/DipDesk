@@ -383,8 +383,8 @@ VIEWS.saved = {
   title: "Saved Results", help: ["Results you saved in Antenna Check. COMPARE lays the saved curve under a live sweep of the same band: before and after a trim, a storm or a new feedline.", "Type a note beside a result to remember what it was."],
   mount() {
     const l = [...(S.savedList || [])].reverse();
-    return h("div.wide.list", l.map((r) => h("div.item", h("strong", S.bands[r.band].name), h("span.muted", r.created), h("input.field.plain", { value: r.note, placeholder: "Add a note", onchange: async (e) => { r.note = e.target.value; await api("results", { id: r.id, note: r.note }).catch((q) => toast(q.message, true)); } }),
-      h("span.end", stars(r.tSwr), h("span", { className: r.tSwr <= 1.5 ? "good" : r.tSwr > 2 ? "warn" : "" }, `${fSwr(r.tSwr)} at ${fFreq(r.target)}`), h("span.muted", `best ${fSwr(r.swr)} · ${fFreq(r.fDip)}`),
+    return h("div.wide.list.saved", l.map((r) => h("div.item", h("strong", S.bands[r.band].name), h("span.muted", r.created), h("input.field.plain", { value: r.note, placeholder: "Add a note", onchange: async (e) => { r.note = e.target.value; await api("results", { id: r.id, note: r.note }).catch((q) => toast(q.message, true)); } }),
+      h("span.end", stars(r.tSwr), h("span", { className: r.tSwr <= 1.5 ? "good" : r.tSwr > 2 ? "warn" : "" }, `${fSwr(r.tSwr)} at ${fFreq(r.target)}`), h("span.muted.best", `best ${fSwr(r.swr)} · ${fFreq(r.fDip)}`),
         h("button.key", { onclick: async () => { await save({ band: r.band }); S.target = r.target; compare = r; V?.leave?.(); V = null; last = null; marker = null; const c = compare; vName = "check"; show("check", true); compare = c; V.update(); } }, "COMPARE"),
         h("button.key", { onclick: () => exportAs("s1p", { ...r, at: r.created, cal: { kind: "ok", name: r.cal.replace("calibration: ", "") } }, `${S.bands[r.band].name}-saved-${r.id}`) }, "S1P"),
         h("button.key", { title: "Delete", onclick: () => ask("Delete this result?", `${S.bands[r.band].name}, ${r.created}. This can't be undone.`, "DELETE", async () => { await api("results", { delete: r.id }); await loadSaved(); show("saved", true); }) }, "DELETE")))),

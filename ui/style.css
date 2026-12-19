@@ -178,3 +178,33 @@ th { color: var(--muted); font-size: 14px; } td:first-child, th:first-child { te
 .rdot { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--strong); border: 2px solid var(--bg); }
 
 #reso { white-space: nowrap; } #reso-l { white-space: nowrap; }
+
+/* Saved results: the note gives way first, so the buttons always fit */
+.saved .item { flex-wrap: wrap; row-gap: 4px; } .saved .item strong { min-width: 60px; } .saved .item > .muted { white-space: nowrap; } .saved .item input.field { flex: 1 1 110px; max-width: 260px; min-width: 90px; }
+
+/* Short screens, such as 1280 x 720 handhelds */
+@media (max-height: 720px) {
+  .hero { min-height: 112px; padding-top: 8px; padding-bottom: 9px; } .hero .num { font-size: 72px; } .hero .num.word { font-size: 30px; }
+  .row { min-height: 36px; padding-top: 2px; padding-bottom: 2px; } .trim { padding-top: 7px; padding-bottom: 7px; } .note { padding-top: 9px; padding-bottom: 9px; }
+  .list button.item, .item { min-height: 43px; padding-top: 3px; padding-bottom: 3px; } .item canvas { height: 36px; }
+  nav button { padding-top: 8px; padding-bottom: 8px; } .losses td, .losses th { padding-top: 3px; padding-bottom: 3px; } .wiz { padding-top: 18px; }
+}
+/* Smaller still, or the same screens zoomed in with Ctrl and + */
+@media (max-height: 560px), (max-width: 1100px) {
+  #side { width: 172px; } .brand, #status { height: 38px; } .brand img { width: 38px; height: 37px; }
+  nav button { padding: 5px 8px 5px 10px; font-size: 16px; } nav button small:not(.warn) { display: none; } nav button small { font-size: 12px; }
+  .dev { padding: 6px 10px 8px; font-size: 13px; } .dev b { font-size: 14px; } .dev .key { margin-top: 5px; height: 30px; }
+  #status h1 { padding-left: 14px; } .cell { padding: 0 11px; font-size: 14px; }
+  #keys { min-height: 47px; padding: 4px; gap: 4px; } .key { height: 38px; padding: 0 12px; font-size: 14px; } #demo { padding: 3px 14px; }
+  .left { width: 334px; } .hero { min-height: 88px; padding: 5px 14px 6px 12px; } .hero .num { font-size: 56px; } .hero .num.word { font-size: 25px; } .hero .num small { font-size: 20px; } .hero .tag { font-size: 21px; }
+  .row { min-height: 30px; padding: 1px 12px 1px 14px; gap: 8px; } .row > span:first-child { font-size: 14px; } .row > b { font-size: 15px; } .field { padding: 1px 6px; } input.field { width: 112px; }
+  .trim { padding: 5px 12px 5px 14px; gap: 8px; } .trim strong { font-size: 18px; } .trim span { font-size: 13px; line-height: 1.25; } .note { padding: 7px 14px; font-size: 14px; }
+  .tabs { min-height: 36px; padding-left: 2px; } .tabs button { height: 35px; padding: 0 9px; font-size: 14px; } .tools { padding: 2px 8px; gap: 5px; font-size: 13px; } .tools .field { padding: 1px 4px; font-size: 13px; } .tools input.field { width: 74px; } .tools select.field { width: 88px; } .tools .key { height: 28px; padding: 0 7px; font-size: 13px; }
+  .marks div { padding: 3px 8px 4px; } .marks b { font-size: 15px; } .marks .lbl { font-size: 12px; }
+  .chips button { flex-basis: 60px; min-height: 58px; padding: 3px 2px 4px 7px; } .chips span { font-size: 15px; } .chips small { font-size: 12px; }
+  .list button.item, .item { min-height: 36px; padding: 2px 12px; gap: 10px; } .item strong { font-size: 16px; min-width: 70px; } .item canvas { width: 150px; height: 30px; } .item .key { height: 28px; padding: 0 9px; } .item .end { gap: 9px; }
+  .split .item strong { white-space: nowrap; } .split .item .field { width: 78px; min-width: 0; }
+  h3 { padding: 7px 14px 5px; } .meter { padding: 12px 16px; } .bar { height: 34px; margin-bottom: 28px; } .bar span { top: 38px; }
+  .wiz { padding: 12px 18px; gap: 22px; flex-wrap: nowrap; } .wiz svg { width: 190px; } .wiz .body { min-width: 0; } .wiz p { margin: 5px 0 10px; font-size: 15px; } h2 { font-size: 22px; }
+  .connect { padding: 14px; } .sheet { max-height: calc(100% - 24px); padding: 12px 18px 16px; } .bands button { padding: 4px 9px; font-size: 16px; } #toast { left: 184px; bottom: 56px; }
+}
