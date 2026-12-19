@@ -1,6 +1,6 @@
 # DipDesk 0.2.6
 
-A Windows app for the NanoVNA, in the style of the DipStick firmware. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
+A Windows app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
 **Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen.
 
