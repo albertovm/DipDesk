@@ -1,5 +1,5 @@
 ; DipDesk installer. Build from the project folder, after building dist/DipDesk.exe:
-;   makensis -DVERSION=0.2.5 installer/dipdesk.nsi
+;   makensis -DVERSION=x.y.z installer/dipdesk.nsi
 ; Installs for the current user only, so Windows does not ask for an administrator.
 
 Target amd64-unicode

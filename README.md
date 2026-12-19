@@ -8,6 +8,8 @@ A Windows app for the NanoVNA-H4, in the style of the DipStick firmware. It work
 
 ![Multi-band Scan as a single sweep (demo data)](docs/single-sweep.png)
 
+**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 24 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
+
 ## Run it
 
 1. Run `DipDesk-x.y.z-Setup.exe`. It installs for your account only, needs no administrator password, and adds Start menu and desktop shortcuts. Or, to run it without installing, unzip `DipDesk-x.y.z-Windows.zip` and double-click `DipDesk.exe`.
@@ -56,6 +58,8 @@ Install Go 1.22 or later, then run in this folder:
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
     makensis -DVERSION=0.2.6 installer/dipdesk.nsi
+
+The user guide is built from `docs/guide` with `python3 docs/guide/build.py`.
 
 Everything the app itself needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as an H4 on standard input and output.
 

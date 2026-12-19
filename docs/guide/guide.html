@@ -1,0 +1,227 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DipDesk User Guide</title><style>{{css}}</style></head><body>
+<section class="cover">
+<svg viewBox="0 0 112 112" role="img" aria-label="DipDesk"><rect width="112" height="112" fill="#ffd000"/><path d="M14 25C38 28 42 84 58 84S77 32 98 25" fill="none" stroke="#000" stroke-width="12"/></svg>
+<h1>DipDesk</h1><p>User Guide</p><p style="margin-top:.16in;font-size:13pt;color:#cfcfcf">Antenna, cable and filter measurements on your Windows PC with a NanoVNA-H4</p>
+<img src="img/check.png" alt="The Antenna Check screen"><div class="v"><span>Version {{version}}</span><span>github.com/myqrplife/DipDesk</span></div></section>
+
+<section><h2 style="break-before:auto">Contents</h2><ul class="toc">{{toc}}</ul>
+<div class="box" style="margin-top:.2in"><p><b>In a hurry?</b> Read <i>Quick start</i> and <i>Antenna Check</i>. Those two sections cover most everyday antenna work. In the app, the <span class="k">?</span> beside a screen's name opens a short help page for that screen.</p></div></section>
+
+<h2 id="safety" data-toc="Before you connect anything" data-sub="Safety">Before you connect anything</h2>
+<p class="lead">A NanoVNA sends out a tiny signal and listens for what comes back. Its ports are easily damaged by anything stronger.</p>
+<div class="box warn"><p><b>Never transmit into the NanoVNA.</b> Disconnect the antenna or cable from your radio before you connect it to the NanoVNA, and make sure no one can key a radio into the same line.</p></div>
+<ul><li><b>Amplifiers:</b> never connect an amplifier's output to the NanoVNA without a suitable attenuator.</li>
+<li><b>Voltage on the coax:</b> remove anything that feeds DC up the cable, such as a bias tee, a remote tuner's power supply or a mast-head preamp supply.</li>
+<li><b>Static:</b> a long wire or a tall antenna can build up a charge. Briefly short the coax's center pin to its shield before you connect it.</li>
+<li><b>Storms:</b> don't measure an outdoor antenna when there is lightning about.</li>
+<li><b>Nearby transmitters:</b> strong signals on a nearby antenna can upset the readings, and very strong ones can do damage.</li></ul>
+<h3>What you need</h3>
+<table><thead><tr><th style="width:1.9in">Item</th><th>Notes</th></tr></thead>
+<tr><td>NanoVNA-H4</td><td>With the stock NanoVNA-D firmware. There is nothing to flash. Other NanoVNA models have not been tested.</td></tr>
+<tr><td>A Windows PC</td><td>64-bit Windows 10 or 11.</td></tr>
+<tr><td>A USB data cable</td><td>Some USB cables only charge and carry no data.</td></tr>
+<tr><td>OPEN, SHORT and LOAD</td><td>The small calibration parts that come with the NanoVNA.</td></tr>
+<tr><td>A short coax cable</td><td>Only for filters and other PORT 2 measurements. It joins the two ports while you calibrate.</td></tr></table>
+<h3>How far to trust the readings</h3>
+<p>DipDesk is an early version, tested on a NanoVNA-H4. Calibrate before you rely on a number. If a reading matters, check it against the NanoVNA's own screen.</p>
+
+<h2 id="quick" data-toc="Quick start" data-sub="Install, connect, calibrate, measure">Quick start</h2>
+<h3>1. Install DipDesk</h3>
+<p>Download <code>DipDesk-x.y.z-Setup.exe</code> from <a href="https://github.com/myqrplife/DipDesk/releases">github.com/myqrplife/DipDesk/releases</a> and run it. It installs for your Windows account only, needs no administrator password, and adds a desktop shortcut.</p>
+<div class="box"><p><b>“Windows protected your PC”</b> appears because the program isn't signed. If you downloaded it from the page above and are happy to go ahead, choose <i>More info</i>, then <i>Run anyway</i>.</p></div>
+<h3>2. Connect the NanoVNA</h3>
+<p>Close NanoVNA Saver if it's running, because only one program can use the NanoVNA at a time. Switch the NanoVNA on, plug it in by USB and start DipDesk. It finds the NanoVNA and connects. Windows 10 and 11 already include the driver.</p>
+<h3>3. Calibrate</h3>
+<p>Choose <b>Calibrate</b>, select <b>HF all bands</b> and press <span class="k">START</span>. Attach the OPEN, the SHORT and the LOAD to PORT 1 as you're asked, pressing <span class="k">MEASURE</span> each time. It takes about a minute, and DipDesk remembers it.</p>
+<h3>4. Measure your antenna</h3>
+<p>Connect the antenna's coax to PORT 1. Choose <b>Antenna Check</b>, pick your band, and read the big number.</p>
+<figure class="med"><img src="img/connect.png" alt="The connect screen" style="width:4.9in"><figcaption>If the NanoVNA isn't found, DipDesk keeps looking and shows this screen.</figcaption></figure>
+<div class="box"><p><b>No NanoVNA to hand?</b> Press <span class="k">TRY THE DEMO</span>. A simulated NanoVNA lets you try every screen. Demo calibrations and results are kept apart from your real ones, and demo files are marked as simulated. The pictures in this guide use the demo.</p></div>
+
+<h2 id="window" data-toc="Finding your way around" data-sub="The window, its status bar and the mouse">Finding your way around</h2>
+<figure><img src="img/check.png" alt="The DipDesk window with numbered parts">{{win}}</figure>
+<table><thead><tr><th style="width:.4in"></th><th style="width:1.45in">Part</th><th>What it's for</th></tr></thead>
+<tr><td><span class="nn">1</span></td><td><b>Menu</b></td><td>Every screen. The small text shows the setting in use. Calibrate shows <span class="good">OK</span>, or <span class="hi">NEEDED</span> when the current band has no calibration.</td></tr>
+<tr><td><span class="nn">2</span></td><td><b>Help</b></td><td>The <span class="k">?</span> button opens help for this screen.</td></tr>
+<tr><td><span class="nn">3</span></td><td><b>Band</b></td><td>Click to choose from every band DipDesk knows.</td></tr>
+<tr><td><span class="nn">4</span></td><td><b>Calibration</b></td><td>The next page explains it. Click it to go to Calibrate. The NanoVNA's battery level is to its right.</td></tr>
+<tr><td><span class="nn">5</span></td><td><b>Connection</b></td><td>Which port the NanoVNA is on and its firmware, with a button to disconnect.</td></tr>
+<tr><td><span class="nn">6</span></td><td><b>Buttons</b></td><td>What you can do on this screen. The yellow one is the usual next step.</td></tr></table>
+<h3 style="break-before:page">The calibration light</h3>
+<table><thead><tr><th style="width:1.5in">It says</th><th>Meaning</th></tr></thead>
+<tr><td class="good">CAL OK</td><td>Readings use a calibration you made in DipDesk.</td></tr>
+<tr><td class="hi">NanoVNA CAL</td><td>You haven't calibrated this range in DipDesk, so it uses the one stored on the NanoVNA. Treat the readings as rough.</td></tr>
+<tr><td class="hi">NO CAL</td><td>There is no calibration. Don't trust the readings yet.</td></tr></table>
+<h3>Let the mouse explain</h3>
+<ul><li><b>Rest it on a reading</b> with a dotted underline for a plain definition.</li><li><b>Move it over a graph</b> to see the frequency and value at that point.</li><li><b>Click a graph</b> to move the marker there. The readings under the graph follow it. Double-click to put it back on the best point.</li></ul>
+<figure><img src="img/readout.png" alt="Graph readout"><figcaption>Move the mouse over the graph to read any point.</figcaption></figure>
+
+
+<h2 id="cal" data-toc="Calibrate" data-sub="The step that makes readings accurate">Calibrate</h2>
+<p class="lead">Calibrating teaches DipDesk what your NanoVNA and cables look like, so it can remove them from the result.</p>
+<figure><img src="img/cal.png" alt="The Calibrate screen"><figcaption>Choose a range on the left. Calibrations you've made are listed on the right.</figcaption></figure>
+<table><thead><tr><th style="width:1.5in">Choice</th><th style="width:1.5in">Covers</th><th>Use it for</th></tr></thead>
+<tr><td>HF all bands</td><td>1.5 to 31 MHz</td><td>160m to 10m, CB, Cable Check and Coax Test</td></tr>
+<tr><td>VHF / UHF</td><td>45 to 475 MHz</td><td>6m to 70cm, airband, marine, GMRS, LoRa 433</td></tr>
+<tr><td>LoRa / 33cm</td><td>800 to 1000 MHz</td><td>LoRa 868 and 915, 33cm, ADS-B 978</td></tr>
+<tr><td>One band only</td><td>The band you pick</td><td>More exact readings in one band. Also 23cm and ADS-B 1090, which the ranges above don't reach.</td></tr>
+<tr><td>Custom range</td><td>What you type</td><td>Filters and anything else, from 50 kHz to 1500 MHz</td></tr></table>
+<h3 style="break-before:page">Step by step</h3>
+<ol><li>Choose a range. Tick <b>Include PORT 2</b> if you plan to measure filters. Press <span class="k">START</span>.</li><li>Attach the part shown, finger-tight, and press <span class="k">MEASURE</span>. The parts are usually stamped O, S and L.</li><li>With PORT 2 included, the last step joins the two ports with a cable.</li><li>To check it, put the LOAD back on PORT 1 and open Antenna Check. It should read close to 1.00.</li></ol>
+<figure class="med"><img src="img/calstep.png" alt="A calibration step"><figcaption>The picture shows which port to use. If you attach the wrong part, DipDesk says so.</figcaption></figure>
+<h3>When to do it again</h3>
+<ul><li>You add or remove a cable or adapter between the NanoVNA and what you measure. Calibrate at the end of that cable.</li><li>The LOAD no longer reads close to 1.00.</li></ul>
+<p>When several calibrations cover what you're measuring, DipDesk uses the narrowest. They are kept on your PC, and the NanoVNA's own calibration is never changed.</p>
+
+<h2 id="check" data-toc="Antenna Check" data-sub="Is this antenna good on this band?">Antenna Check</h2>
+<figure><img src="img/check.png" alt="Antenna Check with numbered readings">{{chk}}</figure>
+<table><thead><tr><th style="width:.4in"></th><th style="width:1.75in">Reading</th><th>What it tells you</th></tr></thead>
+<tr><td><span class="nn">1</span></td><td><b>SWR at target</b></td><td>How well the antenna matches at your frequency. <span class="good">GOOD</span> is up to 1.5, OK is up to 2, and <span class="hi">HIGH</span> is above 2.</td></tr>
+<tr><td><span class="nn">2</span></td><td><b>Best SWR</b></td><td>The lowest SWR in the sweep, and where it is. This low point is called the dip.</td></tr>
+<tr><td><span class="nn">3</span></td><td><b>Most resonant freq</b></td><td>Where in the band the antenna is closest to a pure resistance, with the SWR there. Green means it is purely resistive.</td></tr>
+<tr><td><span class="nn">4</span></td><td><b>Z at target</b></td><td>Impedance: resistance, then reactance (the j number). Aim for close to 50 + j0.</td></tr>
+<tr><td><span class="nn">5</span></td><td><b>2:1 width</b></td><td>How wide a range stays at an SWR of 2 or less. A “&gt;” means it runs past the edge of the sweep.</td></tr>
+<tr><td><span class="nn">6</span></td><td><b>Band edges</b></td><td>SWR at the bottom and top of the band.</td></tr>
+<tr><td><span class="nn">7</span></td><td><b>Band, target, mode</b></td><td>Pick a band and what you'll use it for, or type an exact frequency in MHz.</td></tr>
+<tr><td><span class="nn">8</span></td><td><b>Trim</b></td><td>Whether to shorten or lengthen the antenna, and roughly by how much.</td></tr></table>
+<h3>Reading the graph</h3>
+<p>The faint shading is the whole band. The stronger shading is the part your chosen mode uses, from the ARRL band plan (Region 2) or the IARU plans (Regions 1 and 3). It's a guide to where the mode is used, not a statement of what your license allows. The dashed green line marks an SWR of 2, and the dotted line marks your target.</p>
+<p>Use the tabs above the graph for a Smith chart, R + jX or return loss. Click the <b>SWR</b> tab again to change its scale between 1–4, 1–10 and 1–2.</p>
+
+<h3>Trimming an antenna to length</h3>
+<p>If the dip is below your target, the antenna is too long and DipDesk says <b>SHORTEN</b>. If the dip is above it, the antenna is too short and it says <b>LENGTHEN</b>.</p>
+<ol><li>Press <span class="k">SAVE</span> so you have a “before” to compare with.</li><li>Work out the change. For example, a 20m dipole is about 33 feet long, so “SHORTEN 0.9%” is about 3½ inches in all, or 1¾ inches from each side.</li><li>Change <b>half</b> of that and measure again. It's easier to cut more than to add wire back.</li><li>Repeat until it says <span class="good">ON TARGET</span>, or until the SWR is low enough for you. A perfect 1.00 isn't needed: under 1.5 is good.</li></ol>
+<p>Put the antenna at its final height before each reading. Height, nearby metal and wet ground all move the dip. The hint suits simple antennas such as dipoles and verticals. For end-fed, trapped or loaded antennas, treat it as a direction rather than an amount.</p>
+<h3>What it might say instead</h3>
+<table><thead><tr><th style="width:1.5in">Message</th><th>Meaning</th></tr></thead>
+<tr><td>No load</td><td>Nothing is taking power. Check the coax and its connectors.</td></tr>
+<tr><td>FLAT, NO DIP</td><td>The SWR is much the same everywhere. That's normal for a dummy load or a broadband antenna. It can also mean very lossy coax.</td></tr>
+<tr><td>Dip is outside the sweep</td><td>The antenna works best somewhere else. Open Charts and sweep a wider range to find it.</td></tr>
+<tr><td>NOT CALIBRATED</td><td>The readings are rough. Calibrate first.</td></tr></table>
+<div class="box"><p><b>A surprisingly good SWR can be the coax.</b> Long or lossy coax soaks up the reflected signal, so a poor antenna can look fine from the shack. If in doubt, measure at the antenna, or check the coax with Cable Check.</p></div>
+
+<h2 id="multi" data-toc="Multi-band Scan" data-sub="Every band of a group at once">Multi-band Scan</h2>
+<p class="lead">For fan dipoles, end-fed wires, verticals and anything else that should work on several bands.</p>
+<p>Choose a group along the top (<b>HF</b>, <b>VHF / UHF</b>, <b>LoRa / ISM</b> or <b>Other services</b>), then a view.</p>
+<h3>Band list</h3>
+<p>Press <span class="k">SCAN</span> to sweep the bands one after another. Each line shows the best SWR and its frequency. This is the more exact view, because all the points fall inside the bands.</p>
+<figure><img src="img/multi.png" alt="Band list"></figure>
+<h3 style="break-before:page">Single sweep</h3>
+<p>One sweep from the lowest band to the highest, on one graph, with every band shaded. It also shows what the antenna does between bands. The boxes underneath give each band's best SWR.</p>
+<figure><img src="img/single.png" alt="Single sweep"></figure>
+<p>Click a band in either view to open it in Antenna Check. Over a wide group such as VHF / UHF, the points in a single sweep are far apart, so it can miss a very narrow dip.</p>
+
+<h2 id="tune" data-toc="Tune Mode" data-sub="One frequency, live, while you adjust">Tune Mode</h2>
+<p class="lead">For adjusting an antenna tuner, a matching network or a mobile whip while you watch the needle.</p>
+<figure><img src="img/tune.png" alt="Tune Mode"></figure>
+<ol><li>Type the frequency, or press <span class="k">USE … TARGET</span> to copy it from Antenna Check.</li><li>Make your adjustment and watch the meter. Lower is better.</li><li>The white line on the meter, and the word <b>best</b>, show the lowest SWR since you arrived at this frequency. If you go past it, turn back until you reach it again.</li></ol>
+<p>The graph shows how the SWR has changed as you worked. Use <span class="k">−</span> and <span class="k">+</span> to move by the step you choose. <b>Series L</b> or <b>Series C</b> shows whether the antenna looks like a coil or a capacitor, which tells you which way to adjust a matching network.</p>
+<div class="box warn"><p><b>Never use an automatic tuner's “tune” button from your radio while the NanoVNA is connected.</b> It makes the radio transmit.</p></div>
+
+<h2 id="charts" data-toc="Charts" data-sub="SWR, Smith, R + jX and return loss over any range">Charts</h2>
+<p class="lead">The same graphs as Antenna Check, at full size and over any range you like.</p>
+<figure><img src="img/charts.png" alt="Smith chart"></figure>
+<table><thead><tr><th style="width:1.3in">Tab</th><th>What it shows</th></tr></thead>
+<tr><td>SWR</td><td>The match across the range. Click the tab again to change the scale.</td></tr>
+<tr><td>Smith</td><td>Resistance and reactance together. The center is a perfect match. Inside the green circle, the SWR is under 2.</td></tr>
+<tr><td>R + jX</td><td>Resistance and reactance as two lines. The antenna is resonant where X crosses zero.</td></tr>
+<tr><td>Return loss</td><td>How much weaker the reflection is than the signal sent. Bigger numbers are better: 10 dB is an SWR of about 1.9, and 20 dB about 1.2.</td></tr></table>
+<h3>Range and detail</h3>
+<ul><li><b>Range:</b> type the two ends in MHz. The <span class="k">BACK TO …</span> button returns to your band.</li><li><b>Points:</b> more points show narrow dips over a wide range but take longer. Above the NanoVNA's own limit, DipDesk joins several sweeps; “(×4)” means four.</li><li><b>Average:</b> repeats each sweep to reduce noise.</li></ul>
+
+<h2 id="cable" data-toc="Cable Check" data-sub="Length, loss and faults in coax">Cable Check</h2>
+<figure><img src="img/cable.png" alt="Cable Check"></figure>
+<ol><li>Disconnect the cable at <b>both</b> ends. Connect one end to PORT 1 and leave the far end open, with nothing on it.</li><li>Choose the coax type. The length depends on it, because signals travel at different speeds in different cables.</li><li>Press <span class="k">MEASURE</span>.</li></ol>
+<h3 style="break-before:page">Understanding the result</h3>
+<ul><li><b>Loss</b> is one way, through the whole run. 3 dB means half your power never reaches the antenna. Loss above 3 dB is shown in <span class="hi">orange</span>.</li><li><b>Distance to the short</b> appears when the cable reads as shorted. Look there for a crushed spot, water or a bad connector.</li><li><b>Far end loaded</b> means an antenna or dummy load is still connected.</li><li><b>A dash</b> means there's no reading for that band. Most often it needs calibrating. On a very lossy cable, the highest bands can also be too weak to read.</li></ul>
+<p>Cable Check needs the <b>HF all bands</b> calibration. Add <b>VHF / UHF</b> for those bands and for better accuracy on short cables, and <b>LoRa / 33cm</b> for 868 and 915 MHz. For 23cm, calibrate it under One band only.</p>
+<table><thead><tr><th style="width:3.4in">Coax types in the list</th><th>Velocity factor</th></tr></thead>{{coax}}</table>
+<p>Yours isn't listed? Choose <b>Custom VF</b> and type the figure from its data sheet, or measure it with Coax Test. Foam and solid versions of the same type can differ.</p>
+
+<h2 id="coax" data-toc="Coax Test" data-sub="What is this unmarked cable?">Coax Test</h2>
+<p class="lead">Finds a cable's impedance and, if you know its length, its velocity factor.</p>
+<figure><img src="img/coax.png" alt="Coax Test result"></figure>
+<ol><li>Connect the cable to PORT 1 and leave the far end <b>open</b>. If you know the cable's real length, type it in. Press <span class="k">MEASURE</span>.</li><li>Put a <b>short</b> on the far end: a shorting plug, or the center pin tied to the shield. Press <span class="k">MEASURE</span> again.</li></ol>
+<p>Most coax is 50 or 75 Ω. Twin-lead and ladder line are higher. Press <span class="k">USE VF</span> to carry the velocity factor over to Cable Check.</p>
+<div class="box"><p><b>“Couldn't tell”?</b> Try a longer piece of cable, and check the connections at both ends. An unlikely velocity factor usually means the length you typed is wrong. Real coax is about 0.60 to 0.95.</p></div>
+
+<h2 id="filter" data-toc="Filter / S21" data-sub="What gets through, and what doesn't">Filter / S21</h2>
+<p class="lead">Measures what passes from PORT 1 to PORT 2: filters, duplexers, attenuators, chokes and cables.</p>
+<figure><img src="img/filter.png" alt="A band-pass filter"></figure>
+<ol><li>Calibrate a range that covers the filter, with <b>Include PORT 2</b> ticked.</li><li>Connect the filter's input to PORT 1 and its output to PORT 2.</li><li>Type the range to sweep. Go well past the filter's edges on both sides.</li></ol>
+<h3 style="break-before:page">The two lines</h3>
+<table><thead><tr><th style="width:1.6in">Line</th><th>In the passband</th><th>Outside it</th></tr></thead>
+<tr><td>Yellow: S21, what gets through</td><td>Close to 0 dB. Most of the signal passes.</td><td>Low. The signal is blocked.</td></tr>
+<tr><td>Green: S11, what bounces back</td><td>Low. The filter is well matched.</td><td>Close to 0 dB. This is normal: most filters block by reflecting.</td></tr></table>
+<p>Untick <b>S11</b> above the graph to hide the green line.</p>
+<h3>The readings</h3>
+<ul><li><b>Looks like:</b> low-pass, high-pass, band-pass or band-stop, judged from the range you swept.</li><li><b>Insertion loss:</b> signal lost on the way through, at the best point. Lower is better.</li><li><b>−3 dB points:</b> where the power getting through has fallen to half. They mark the filter's edges, and <b>width</b> is the distance between them.</li><li><b>Q:</b> how sharp the filter is. Higher is narrower.</li><li><b>Deepest:</b> the most it blocks. Below about −75 dB is too faint to measure reliably.</li></ul>
+
+<h2 id="saved" data-toc="Saved Results" data-sub="Before and after">Saved Results</h2>
+<p>Press <span class="k">SAVE</span> in Antenna Check to keep a result. It appears here, where you can type a note beside it.</p>
+<figure><img src="img/saved.png" alt="Saved Results"></figure>
+<p>Press <span class="k">COMPARE</span> to see the saved curve and a live sweep together. Use it before and after a trim, a storm or a new feedline. <span class="k">CLEAR COMPARE</span> removes the saved curve. Deleting a result can't be undone.</p>
+<h3 id="files" data-toc="Files and reports" data-sub="Touchstone, CSV and one-page pictures">Files and reports</h3>
+<p>Files go to the <b>DipDesk</b> folder inside your Documents.</p>
+<table><thead><tr><th style="width:1.2in">Button</th><th>What you get</th></tr></thead>
+<tr><td>S1P</td><td>A Touchstone file for antenna and circuit programs, and for NanoVNA Saver.</td></tr>
+<tr><td>S2P</td><td>The same for filters. It holds S11 and S21. The NanoVNA can't measure S12 and S22, so they are written as zero.</td></tr>
+<tr><td>CSV</td><td>Every measured point, for Excel or another spreadsheet.</td></tr>
+<tr><td>REPORT</td><td>A one-page picture with the readings and the graph, to print or share.</td></tr></table>
+<figure class="med"><img src="img/report.png" alt="A report"><figcaption>A report from Antenna Check. Good readings are green, and poor ones are orange.</figcaption></figure>
+
+<h2 id="settings" data-toc="Settings" data-sub="Theme, region, units and tool tips">Settings</h2>
+<figure><img src="img/settings.png" alt="Settings"></figure>
+<table><thead><tr><th style="width:1.8in">Setting</th><th>Notes</th></tr></thead>
+<tr><td>Theme</td><td>Black and yellow, Night red, Daylight, Phosphor green or Colorblind-safe. Daylight is easiest to read in the sun.</td></tr>
+<tr><td>Reference impedance</td><td>Leave it at 50 Ω unless you work with 75 Ω TV coax or antennas. Either way, calibrate with the usual 50 Ω LOAD.</td></tr>
+<tr><td>ITU region</td><td>Sets the band edges and mode targets. Region 2 is the Americas.</td></tr>
+<tr><td>Lengths</td><td>Feet or meters.</td></tr>
+<tr><td>Tool tips</td><td>The definitions that appear when the mouse rests on a reading or button.</td></tr>
+<tr><td>Graph readout</td><td>The frequency and value under the mouse on a graph.</td></tr>
+<tr><td>Connect by itself</td><td>Connects as soon as the NanoVNA is plugged in.</td></tr></table>
+<h3>Back up, update or remove</h3>
+<ul><li><b>Back up:</b> copy the folder shown beside <i>Calibrations and saved results</i>.</li><li><b>Update:</b> close DipDesk and run the newer installer. Your calibrations, results and settings are kept.</li><li><b>Remove:</b> use <i>Installed apps</i> in Windows Settings. It asks before deleting your calibrations.</li></ul>
+
+<h2 id="trouble" data-toc="When something isn't right" data-sub="Troubleshooting">When something isn't right</h2>
+<table><thead><tr><th style="width:2.1in">What you see</th><th>What to try</th></tr></thead>
+<tr><td>“No USB serial port found yet”</td><td>Check that the NanoVNA is switched on. Try another USB cable, because many only charge. Try another USB socket, directly on the PC rather than through a hub. Then unplug the NanoVNA, switch it off and on, and plug it in again.</td></tr>
+<tr><td>“In use by another program”</td><td>Close NanoVNA Saver, or anything else that uses the NanoVNA, and try again.</td></tr>
+<tr><td>“Unplugged or switched off”</td><td>The USB link dropped. Check the cable and the battery. DipDesk reconnects when the NanoVNA comes back, if <i>Connect by itself</i> is on.</td></tr>
+<tr><td>Several ports are listed</td><td>Choose the one marked NANOVNA. To find which it is, unplug the NanoVNA and see which one disappears.</td></tr>
+<tr><td>“That reads like a SHORT” (or OPEN, or LOAD)</td><td>The wrong calibration part is attached, or it's loose. Attach the one shown and press MEASURE AGAIN. <span class="k">IGNORE</span> carries on anyway, so use it only if you're certain.</td></tr>
+<tr><td>The LOAD doesn't read close to 1.00</td><td>Clean and tighten the connectors, then calibrate again.</td></tr>
+<tr><td>SWR is HIGH on every band</td><td>Look for a break: a loose connector, the wrong coax, or an antenna switch in the wrong position. Cable Check can find a short or a break in the coax.</td></tr>
+<tr><td>Readings jump about</td><td>Strong local signals or a loose connection are likely. Raise <i>Average</i> and tighten the connectors. If touching the coax changes the reading, its shield is acting as part of the antenna, and a choke at the feedpoint may help.</td></tr>
+<tr><td>DipDesk opened in my web browser</td><td>The PC doesn't have Microsoft Edge WebView2. DipDesk still works in the browser. For its own window, install the WebView2 Runtime from Microsoft.</td></tr>
+<tr><td>“DipDesk is still open” while installing</td><td>Close DipDesk, then choose Retry.</td></tr></table>
+<p>Still stuck? Open an issue at <a href="https://github.com/myqrplife/DipDesk/issues">github.com/myqrplife/DipDesk/issues</a>. Say which screen you were on, what it said, and the firmware version shown at the bottom left of the window.</p>
+
+<h2 id="keys" data-toc="Keyboard shortcuts and bands" data-sub="For quick reference">Keyboard shortcuts and bands</h2>
+<table><thead><tr><th style="width:1.7in">Key</th><th>What it does</th></tr></thead>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move the marker on a graph. Hold <kbd>Shift</kbd> for bigger steps.</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Next or previous band in Antenna Check and Charts. Change frequency in Tune Mode.</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Pause or resume a live sweep.</td></tr>
+<tr><td><kbd>M</kbd></td><td>Next mode in Antenna Check.</td></tr>
+<tr><td><kbd>S</kbd></td><td>Save the result in Antenna Check.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Close a help or band window.</td></tr></table>
+<h3>Bands</h3><p>Edges for ITU Region 2 (the Americas), in MHz. Some differ in Regions 1 and 3; choose yours in Settings.</p>
+{{bands}}
+
+<h2 id="words" data-toc="Words you'll meet" data-sub="Plain definitions">Words you'll meet</h2>
+<table><thead><tr><th style="width:1.6in">Word</th><th>Meaning</th></tr></thead>
+<tr><td>SWR</td><td>Standing wave ratio: how well the antenna matches the coax and radio. 1.00 is perfect, and under 2 is fine for most radios.</td></tr>
+<tr><td>Impedance (Z)</td><td>What something looks like to the radio, in ohms. Written as resistance plus reactance, such as 63 + j8.</td></tr>
+<tr><td>Resistance (R)</td><td>The part that takes power: radiated by the antenna, or lost as heat.</td></tr>
+<tr><td>Reactance (X, or j)</td><td>The part that stores energy and gives it back. Plus is inductive, and minus is capacitive.</td></tr>
+<tr><td>Resonant</td><td>Having no reactance, so the impedance is a pure resistance. The best SWR is usually close by, but not always at the same frequency.</td></tr>
+<tr><td>Return loss</td><td>How much weaker the reflected signal is than the one sent, in dB. Higher is better.</td></tr>
+<tr><td>Velocity factor (VF)</td><td>The speed of a signal in a cable compared with the speed of light. 0.66 means 66%.</td></tr>
+<tr><td>S11</td><td>The signal that bounces back to PORT 1.</td></tr>
+<tr><td>S21</td><td>The signal that gets through from PORT 1 to PORT 2.</td></tr>
+<tr><td>dB</td><td>Decibel, a way to compare two power levels. 3 dB less is half the power, and 10 dB less is a tenth.</td></tr>
+<tr><td>Sweep</td><td>One pass of measurements across a range of frequencies.</td></tr></table>
+<h3>Credits and license</h3>
+<p>DipDesk's measurement methods, band plans and look come from <a href="https://github.com/HamRadioDude/NanoVNA-DipStick">DipStick</a> by Dude Tested and Friends, which is built on <a href="https://github.com/DiSlord/NanoVNA-D">NanoVNA-D</a> by DiSlord and the original NanoVNA by edy555. DipDesk is an independent project, not made or endorsed by any of them.</p>
+<p>It is free software under the GNU General Public License, version 3 or later, with no warranty.</p>
+</body></html>
