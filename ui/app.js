@@ -216,6 +216,7 @@ let mouse = null;
 function tipSync() { defSync(); readSync(); }
 
 // Cursor readout on the graphs: the measured point nearest the mouse
+const atX = (x) => { const [a, b] = geo.o.view || [last.f0, last.f1]; return a + (x - geo.L) / geo.pw * (b - a); }; // frequency at a place on the graph
 function readAt() {
   const cv = mouse && S?.settings?.readout && document.elementFromPoint(...mouse); if (cv?.tagName !== "CANVAS") return null;
   const b = cv.getBoundingClientRect(), mx = mouse[0] - b.left, my = mouse[1] - b.top, z0 = set().ref, abs = (p) => [p[0] + b.left, p[1] + b.top];
@@ -223,7 +224,7 @@ function readAt() {
     if (!geo?.pts || !last) return null;
     let i;
     if (geo.smith) { i = geo.at(mx, my); const [x, y] = geo.pts(i)[0]; if (Math.hypot(x - mx, y - my) > 40) return null; }
-    else { if (mx < geo.L || mx > geo.L + geo.pw || my < geo.T || my > geo.T + geo.ph) return null; i = indexOf(last, last.f0 + (mx - geo.L) / geo.pw * (last.f1 - last.f0)); }
+    else { if (mx < geo.L || mx > geo.L + geo.pw || my < geo.T || my > geo.T + geo.ph) return null; i = indexOf(last, atX(mx)); }
     const g = last.s11[i], f = freqOf(last, i), z = zOf(g), o = geo.o, k = o.kind;
     const rows = k === "s21" ? [["S21 gain", cap(dbOf(last.s21[i]), 2) + " dB"], o.showS11 && ["S11", cap(-rlOf(g, 50), 2) + " dB"]]
       : k === "rx" ? [["R", cap(z[0], 1) + " Ω"], ["X", cap(z[1], 1) + " Ω"]]

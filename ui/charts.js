@@ -159,7 +159,7 @@ function dot(c, x, y, p) { c.fillStyle = p.bg; c.strokeStyle = p.strong; c.lineW
 function drawChart(c, w, h, p, s, o) {
   if (o.kind === "smith") return drawSmith(c, w, h, p, s, o);
   const n = s.s11.length, F = (i) => freqOf(s, i);
-  const fr = { f0: s.f0, f1: s.f1, band: o.band, bands: o.bands, segs: o.segs, modeName: o.modeName };
+  const [v0, v1] = o.view || [s.f0, s.f1], fr = { f0: v0, f1: v1, band: o.band, bands: o.bands, segs: o.segs, modeName: o.modeName };
   let a, val, color = p.trace;
   if (o.kind === "swr") {
     const hi = o.scale || 4;
@@ -197,7 +197,7 @@ function drawChart(c, w, h, p, s, o) {
   if (o.target) vline(c, a, a.x(o.target), p.accent, [3, 4]);
   if (o.ref && o.kind !== "rx") trace(c, a, o.ref.s11.length, (i) => a.x(freqOf(o.ref, i)), (i) => a.y(val(o.ref.s11[i])), p.muted, 2, [5, 4]);
   trace(c, a, n, (i) => a.x(F(i)), (i) => a.y(val(s.s11[i])), color);
-  if (o.mk != null) { vline(c, a, a.x(F(o.mk)), p.strong); dot(c, a.x(F(o.mk)), a.y(val(s.s11[o.mk])), p); }
+  if (o.mk != null && F(o.mk) >= v0 && F(o.mk) <= v1) { vline(c, a, a.x(F(o.mk)), p.strong); dot(c, a.x(F(o.mk)), a.y(val(s.s11[o.mk])), p); }
   a.pts = (i) => [[a.x(F(i)), a.y(val(s.s11[i]))], o.kind === "rx" && [a.x(F(i)), a.y(zOf(s.s11[i])[1])]].filter(Boolean);
   return a;
 }

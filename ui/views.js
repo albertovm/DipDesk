@@ -66,7 +66,7 @@ function chartPane(extra, tools = detailTools()) {
   const pickAt = (e) => {
     if (!last || !geo) return;
     const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
-    const i = geo.smith ? geo.at(x, y) : indexOf(last, last.f0 + (x - geo.L) / geo.pw * (last.f1 - last.f0));
+    const i = geo.smith ? geo.at(x, y) : indexOf(last, atX(x));
     marker = freqOf(last, i); V.update();
   };
   cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); pickAt(e); });
@@ -201,23 +201,26 @@ VIEWS.charts = {
 
 // ---------------------------------------------------------------- Multi-band Scan
 let mGroup = 0, mRes = {}, mNow = -1, mStop = false, mView = "list", mWide = {}, mCtl = null;
+let mZoom = null, mFine = null, mTimer, mFineCtl = null; // the part zoomed in on, and its own closer sweep
 VIEWS.multi = {
   title: "Multi-band Scan", needs: true,
   get chart() { return mView === "sweep"; },
   help: ["Good for fan dipoles, end-fed wires and verticals: see every band of a group together. Click a band to open it in Antenna Check.",
     "#BAND LIST", "Sweeps the bands one at a time and shows the best SWR and its frequency in each. This is the more exact view, because all the points go inside the bands.",
     "#SINGLE SWEEP", "One sweep from the lowest band of the group to the highest, on one chart, with every band shaded. It also shows what the antenna does between bands. Click the chart to move the marker.",
+    "#ZOOMING IN", "Turn the mouse wheel over the chart to zoom in or out at the mouse. Hold Shift and turn it to move left or right. When you stop, the NanoVNA measures the part you are looking at again, with points closer together. WHOLE RANGE goes back.",
     "Over a wide group such as VHF / UHF the points are far apart, so a very narrow dip can be missed. Each part uses the calibration that covers it; bands without one are marked."],
-  enter() { mRes = {}; mWide = {}; }, leave() { mStop = true; mCtl?.abort(); },
+  enter() { mRes = {}; mWide = {}; mZoom = mFine = null; }, leave() { mStop = true; mCtl?.abort(); this.dropFine(); },
   list: () => S.bands.filter((b) => b.group === mGroup),
   range() { const l = this.list(); return mView === "sweep" ? this.span() : [l[0].lo, l[0].hi]; },
   span() { const l = this.list(), lo = Math.min(...l.map((b) => b.lo)), hi = Math.max(...l.map((b) => b.hi)), m = (hi - lo) / 100; return [lo - m, hi + m]; },
-  tabs() { return S.groups.map((g, i) => h("button", { role: "tab", "aria-selected": String(i === mGroup), disabled: mNow >= 0 || busy, onclick: () => { if (i === mGroup) return; mGroup = i; mRes = {}; mWide = {}; marker = null; this.open(mView); } }, g)); },
+  tabs() { return S.groups.map((g, i) => h("button", { role: "tab", "aria-selected": String(i === mGroup), disabled: mNow >= 0 || busy, onclick: () => { if (i === mGroup) return; mGroup = i; mRes = {}; mWide = {}; mZoom = null; this.dropFine(); marker = null; this.open(mView); } }, g)); },
   views() { return [["list", "BAND LIST"], ["sweep", "SINGLE SWEEP"]].map(([k, t]) => h("button.key", { className: "key" + (k === mView ? " main" : ""), "aria-pressed": String(k === mView), disabled: mNow >= 0 || busy, onclick: () => { if (k !== mView) this.open(k); } }, t)); },
   open(k) { mView = k; last = null; show("multi", true); if (k === "sweep" && !mWide.s11 && S.connected) this.sweepAll(); },
   mount() {
     if (mView === "sweep") {
-      const pane = chartPane([h("button.key", { title: "Change the SWR scale", onclick: () => { scale = { 4: 10, 10: 2, 2: 4 }[scale]; show("multi", true); } }, `SWR 1–${scale}`), this.views()], []);
+      const pane = chartPane([h("button.key", { title: "Change the SWR scale", onclick: () => { scale = { 4: 10, 10: 2, 2: 4 }[scale]; show("multi", true); } }, `SWR 1–${scale}`), h("button.key", { id: "mfull", hidden: !mZoom, title: "Show every band again", onclick: () => this.zoomTo(null) }, "WHOLE RANGE"), this.views()], []);
+      pane.querySelector("#plot").addEventListener("wheel", (e) => this.wheel(e), { passive: false });
       pane.append(h("div.chips", { id: "chips" })); return pane;
     }
     return h("div.wide", h("div.tabs", this.tabs(), h("div.tools", this.views())),
@@ -237,17 +240,53 @@ VIEWS.multi = {
       return { b, i, swr: swrOf(s.s11[i], set().ref), f: freqOf(s, i), cal: kinds.find((c) => c.kind === "none") || kinds.find((c) => c.kind === "h4") || kinds[0] };
     });
   },
-  opts() { return { kind: "swr", scale, z0: set().ref, mk: markIndex(), bands: this.list() }; },
+  opts() { const [a, b] = mZoom || this.span(); return { kind: "swr", scale, z0: set().ref, mk: markIndex(), view: mZoom, bands: this.list().filter((q) => q.hi > a && q.lo < b) }; },
+  follow(s) { // the marker starts at the best SWR on screen
+    const [a, b] = mZoom || [s.f0, s.f1], i1 = indexOf(s, b); let i = indexOf(s, a);
+    for (let k = i; k <= i1; k++) if (swrOf(s.s11[k], set().ref) < swrOf(s.s11[i], set().ref)) i = k;
+    return freqOf(s, i);
+  },
+  wheel(e) {
+    if (e.ctrlKey || !mWide.s11 || !geo) return; // Ctrl and the wheel resizes the whole window
+    e.preventDefault();
+    const [lo, hi] = this.span(), [a, b] = mZoom || [lo, hi], x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const px = (v) => Math.max(-240, Math.min(240, v * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 240 : 1)));
+    const side = e.shiftKey ? px(e.deltaY || e.deltaX) : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? px(e.deltaX) : 0;
+    let w = b - a, p = a;
+    if (side) p += side / 800 * w;
+    else {
+      const r = Math.max(0, Math.min(1, (x - geo.L) / geo.pw)), f = a + r * w;
+      w = Math.max(1e5, Math.min(hi - lo, w * Math.exp(px(e.deltaY) * .0022))); p = f - r * w;
+    }
+    p = Math.max(lo, Math.min(hi - w, p)); this.zoomTo(w > (hi - lo) * .995 ? null : [p, p + w]);
+  },
+  zoomTo(z) {
+    if (String(z) === String(mZoom)) return;
+    mZoom = z; mFineCtl?.abort(); clearTimeout(mTimer); $("mfull").hidden = !z;
+    if (marker != null && z && (marker < z[0] || marker > z[1])) marker = null;
+    this.update(); if (z) mTimer = setTimeout(() => this.refine(), 350); else mFine = null;
+  },
+  dropFine() { mFineCtl?.abort(); mFineCtl = mFine = null; clearTimeout(mTimer); },
+  async refine() {
+    if (!mZoom || !mWide.s11 || busy || !S.connected) return;
+    const me = mFineCtl = new AbortController(), [f0, f1] = mZoom, [lo, hi] = this.span();
+    try {
+      const r = await api("wide", { f0, f1, points: f1 - f0 > .45 * (hi - lo) ? 1601 : 801 }, me.signal); if (mFineCtl !== me || me.signal.aborted) return;
+      const c = r.segs.map((g) => g.cal); r.cal = c.find((q) => q.kind === "none") || c.find((q) => q.kind === "h4") || c[0]; mFine = r;
+      if (vName === "multi") this.update();
+    } catch (e) { if (e.name !== "AbortError" && !me.signal.aborted) { toast(e.message, true); await refresh().catch(() => {}); if (!S.connected) lost(); } }
+  },
   update() {
     if (mView !== "sweep") return;
-    last = mWide.s11 ? mWide : null;
+    last = !mWide.s11 ? null : mZoom && mFine && mFine.f0 <= mZoom[0] && mFine.f1 >= mZoom[1] ? mFine : mWide;
     markBoxes();
     put("chips", this.best().map(({ b, i, swr, f, cal }) => h("button", { title: "Open in Antenna Check", onclick: () => { if (!busy) setBand(b.id); } }, h("strong", b.name),
       h("span", { className: swr >= 5 ? "warn" : swr <= 1.5 ? "good" : swr > 2 ? "warn" : "" }, swr >= 5 ? "HIGH" : fSwr(swr)), h("small", swr >= 5 ? "–" : fFreq(f)), cal.kind !== "ok" && h("small.warn", cal.kind === "h4" ? "NanoVNA cal" : "no cal"))));
     paint(last ? this.opts() : { empty: mCtl ? "Sweeping the whole range…" : "Press SCAN to sweep the whole range." }); // last: the rows above set its size
+    tipSync(); // the value by the mouse belongs to the graph just drawn
   },
   async sweepAll() {
-    const me = mCtl = new AbortController(), [f0, f1] = this.span(); mWide = {}; last = null; marker = null; busy = true; show("multi", true);
+    const me = mCtl = new AbortController(), [f0, f1] = this.span(); this.dropFine(); mWide = {}; last = null; marker = null; busy = true; show("multi", true);
     const r = await once("wide", { f0, f1, points: 1601 }, me.signal);
     if (mCtl !== me) return;
     mCtl = null; if (me.signal.aborted) return;
@@ -255,14 +294,14 @@ VIEWS.multi = {
       mWide = r; const c = this.best().map((q) => q.cal), bad_ = c.find((q) => q.kind === "none") || c.find((q) => q.kind === "h4");
       r.cal = bad_ || { kind: "ok", name: [...new Set(c.map((q) => q.name))].join(" + ") };
     }
-    if (vName === "multi") show("multi", true);
+    if (vName === "multi") { show("multi", true); this.refine(); }
   },
   async scanList() { mRes = {}; mStop = false; for (const b of this.list()) { mNow = b.id; show("multi", true); const r = await once("multi", { band: b.id }); if (mStop || !r) break; mRes[b.id] = r; } mNow = -1; if (vName === "multi") show("multi", true); },
   keys() {
     if (mView !== "sweep") return [["SCAN", () => this.scanList(), { main: true, disabled: mNow >= 0 }]];
-    const n = slug(S.groups[mGroup]) + "-sweep", no = { disabled: !mWide.s11 };
-    return [["SCAN", () => this.sweepAll(), { main: true }], null, ["S1P", () => exportAs("s1p", last, n), no], ["CSV", () => exportAs("csv", last, n), no],
-      ["REPORT", () => report(last, this.opts(), n, S.groups[mGroup] + " in a single sweep", this.best().map((q) => [q.b.name, q.swr >= 5 ? "HIGH" : `${fSwr(q.swr)} at ${fFreq(q.f)}`, q.swr <= 1.5 ? "good" : q.swr > 2 ? "warn" : ""])), no]];
+    const n = slug(S.groups[mGroup]) + "-sweep", no = { disabled: !mWide.s11 }, part = () => n + (last === mFine ? "-zoom" : "");
+    return [["SCAN", () => this.sweepAll(), { main: true }], null, ["S1P", () => exportAs("s1p", last, part()), no], ["CSV", () => exportAs("csv", last, part()), no],
+      ["REPORT", () => report(last, this.opts(), part(), S.groups[mGroup] + " in a single sweep", this.best().map((q) => [q.b.name, q.swr >= 5 ? "HIGH" : `${fSwr(q.swr)} at ${fFreq(q.f)}`, q.swr <= 1.5 ? "good" : q.swr > 2 ? "warn" : ""])), no]];
   },
 };
 

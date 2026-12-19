@@ -1,4 +1,4 @@
-# DipDesk 0.3.1
+# DipDesk 0.3.2
 
 A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
@@ -76,7 +76,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.3.1 installer/dipdesk.nsi
+    makensis -DVERSION=0.3.2 installer/dipdesk.nsi
 
 To make the Debian packages, on Linux, run:
 
