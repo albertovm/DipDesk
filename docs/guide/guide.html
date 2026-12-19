@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>DipDesk User Guide</title><style>{{css}}</style></head><body>
 <section class="cover">
 <svg viewBox="0 0 112 112" role="img" aria-label="DipDesk"><rect width="112" height="112" fill="#ffd000"/><path d="M14 25C38 28 42 84 58 84S77 32 98 25" fill="none" stroke="#000" stroke-width="12"/></svg>
-<h1>DipDesk</h1><p>User Guide</p><p style="margin-top:.16in;font-size:13pt;color:#cfcfcf">Antenna, cable and filter measurements on your Windows PC with a NanoVNA</p>
+<h1>DipDesk</h1><p>User Guide</p><p style="margin-top:.16in;font-size:13pt;color:#cfcfcf">Antenna, cable and filter measurements on your Windows PC, Linux PC or Raspberry Pi with a NanoVNA</p>
 <img src="img/check.png" alt="The Antenna Check screen"><div class="v"><span>Version {{version}}</span><span>github.com/myqrplife/DipDesk</span></div></section>
 
 <section><h2 style="break-before:auto">Contents</h2><ul class="toc">{{toc}}</ul>
@@ -18,7 +18,7 @@
 <h3>What you need</h3>
 <table><thead><tr><th style="width:1.9in">Item</th><th>Notes</th></tr></thead>
 <tr><td>NanoVNA</td><td>With the stock NanoVNA-D firmware. There is nothing to flash. Tested on a NanoVNA-H4. Other NanoVNA models have not been tested.</td></tr>
-<tr><td>A Windows PC</td><td>64-bit Windows 10 or 11.</td></tr>
+<tr><td>A computer</td><td>A PC with 64-bit Windows 10 or 11, or a PC or Raspberry Pi with Debian, Ubuntu, Raspberry Pi OS or another system based on Debian.</td></tr>
 <tr><td>A USB data cable</td><td>Some USB cables only charge and carry no data.</td></tr>
 <tr><td>OPEN, SHORT and LOAD</td><td>The small calibration parts that come with the NanoVNA.</td></tr>
 <tr><td>A short coax cable</td><td>Only for filters and other PORT 2 measurements. It joins the two ports while you calibrate.</td></tr></table>
@@ -27,16 +27,39 @@
 
 <h2 id="quick" data-toc="Quick start" data-sub="Install, connect, calibrate, measure">Quick start</h2>
 <h3>1. Install DipDesk</h3>
-<p>Download <code>DipDesk-x.y.z-Setup.exe</code> from <a href="https://github.com/myqrplife/DipDesk/releases">github.com/myqrplife/DipDesk/releases</a> and run it. It installs for your Windows account only, needs no administrator password, and adds a desktop shortcut.</p>
+<p><b>Linux or Raspberry Pi?</b> Follow <i>Installing on Linux</i> on the next page, then come back to step 2.</p>
+<p><b>Windows:</b> download <code>DipDesk-x.y.z-Setup.exe</code> from <a href="https://github.com/myqrplife/DipDesk/releases">github.com/myqrplife/DipDesk/releases</a> and run it. It installs for your Windows account only, needs no administrator password, and adds a desktop shortcut.</p>
 <div class="box"><p><b>“Windows protected your PC”</b> appears because the program isn't signed. If you downloaded it from the page above and are happy to go ahead, choose <i>More info</i>, then <i>Run anyway</i>.</p></div>
 <h3>2. Connect the NanoVNA</h3>
-<p>Close NanoVNA Saver if it's running, because only one program can use the NanoVNA at a time. Switch the NanoVNA on, plug it in by USB and start DipDesk. It finds the NanoVNA and connects. Windows 10 and 11 already include the driver.</p>
+<p>Close NanoVNA Saver if it's running, because only one program can use the NanoVNA at a time. Switch the NanoVNA on, plug it in by USB and start DipDesk. It finds the NanoVNA and connects. There is no driver to install.</p>
 <h3>3. Calibrate</h3>
 <p>Choose <b>Calibrate</b>, select <b>HF all bands</b> and press <span class="k">START</span>. Attach the OPEN, the SHORT and the LOAD to PORT 1 as you're asked, pressing <span class="k">MEASURE</span> each time. It takes about a minute, and DipDesk remembers it.</p>
 <h3>4. Measure your antenna</h3>
 <p>Connect the antenna's coax to PORT 1. Choose <b>Antenna Check</b>, pick your band, and read the big number.</p>
 <figure class="med"><img src="img/connect.png" alt="The connect screen" style="width:4.9in"><figcaption>If the NanoVNA isn't found, DipDesk keeps looking and shows this screen.</figcaption></figure>
 <div class="box"><p><b>No NanoVNA to hand?</b> Press <span class="k">TRY THE DEMO</span>. A simulated NanoVNA lets you try every screen. Demo calibrations and results are kept apart from your real ones, and demo files are marked as simulated. The pictures in this guide use the demo.</p></div>
+
+<h2 id="linux" data-toc="Installing on Linux" data-sub="Debian, Ubuntu and Raspberry Pi OS">Installing on Linux</h2>
+<p class="lead">DipDesk comes as a Debian package. It works on Debian and on systems based on it, such as Ubuntu, Linux Mint and Raspberry Pi OS.</p>
+<div class="box"><p><b>The Linux version is new.</b> So far it has only been tested with a simulated NanoVNA. If something doesn't work with yours, please report it.</p></div>
+<h3>1. Choose the right package</h3>
+<p>Open a terminal and type <code>dpkg --print-architecture</code>. Download the file that matches from <a href="https://github.com/myqrplife/DipDesk/releases">github.com/myqrplife/DipDesk/releases</a>.</p>
+<table><thead><tr><th style="width:1in">It says</th><th style="width:2.5in">Download</th><th>Typical computer</th></tr></thead>
+<tr><td>amd64</td><td>dipdesk_{{version}}_amd64.deb</td><td>An ordinary PC or laptop</td></tr>
+<tr><td>arm64</td><td>dipdesk_{{version}}_arm64.deb</td><td>Raspberry Pi with the 64-bit system</td></tr>
+<tr><td>armhf</td><td>dipdesk_{{version}}_armhf.deb</td><td>Raspberry Pi with the 32-bit system</td></tr></table>
+<h3>2. Install it</h3>
+<p>In the terminal, go to your Downloads folder and install the file. This example is for a 64-bit Raspberry Pi:</p>
+<p><code>cd ~/Downloads</code><br><code>sudo apt install ./dipdesk_{{version}}_arm64.deb</code></p>
+<p>Don't leave out the <code>./</code> before the file name. If apt says the download “is performed unsandboxed”, that is harmless.</p>
+<h3>3. Plug in and start</h3>
+<p>If the NanoVNA was already plugged in, unplug it and plug it back in. Start <b>DipDesk</b> from the menu, or type <code>dipdesk</code>.</p>
+<h3 style="break-before:page">Good to know</h3>
+<ul><li><b>The window:</b> DipDesk has its own window if Chromium, Chrome, Edge or Brave is installed. Otherwise it opens in your web browser. After you close that tab, DipDesk stops by itself within a few minutes.</li>
+<li><b>Permission:</b> whoever is sitting at the computer can use the NanoVNA. If DipDesk says your account is not allowed to, which can happen over a remote connection, type <code>sudo usermod -aG dialout $USER</code> and restart the computer.</li>
+<li><b>Your files:</b> exports go to <code>DipDesk</code> in your Documents folder. Calibrations and settings are in <code>~/.config/DipDesk</code>.</li>
+<li><b>Update:</b> close DipDesk and install the newer package the same way.</li>
+<li><b>Remove:</b> type <code>sudo apt remove dipdesk</code>. Your calibrations and files stay.</li></ul>
 
 <h2 id="window" data-toc="Finding your way around" data-sub="The window, its status bar and the mouse">Finding your way around</h2>
 <figure><img src="img/check.png" alt="The DipDesk window with numbered parts">{{win}}</figure>
@@ -45,7 +68,7 @@
 <tr><td><span class="nn">2</span></td><td><b>Help</b></td><td>The <span class="k">?</span> button opens help for this screen.</td></tr>
 <tr><td><span class="nn">3</span></td><td><b>Band</b></td><td>Click to choose from every band DipDesk knows.</td></tr>
 <tr><td><span class="nn">4</span></td><td><b>Calibration</b></td><td>The next page explains it. Click it to go to Calibrate. The NanoVNA's battery level is to its right.</td></tr>
-<tr><td><span class="nn">5</span></td><td><b>Connection</b></td><td>Which port the NanoVNA is on and its firmware, with a button to disconnect.</td></tr>
+<tr><td><span class="nn">5</span></td><td><b>Connection</b></td><td>Which USB port the NanoVNA is on and its firmware, with a button to disconnect.</td></tr>
 <tr><td><span class="nn">6</span></td><td><b>Buttons</b></td><td>What you can do on this screen. The yellow one is the usual next step.</td></tr></table>
 <h3 style="break-before:page">The calibration light</h3>
 <table><thead><tr><th style="width:1.5in">It says</th><th>Meaning</th></tr></thead>
@@ -181,6 +204,7 @@
 <tr><td>Graph readout</td><td>The frequency and value under the mouse on a graph.</td></tr>
 <tr><td>Connect by itself</td><td>Connects as soon as the NanoVNA is plugged in.</td></tr></table>
 <h3>Back up, update or remove</h3>
+<p>For updating and removing on Linux, see <i>Installing on Linux</i>.</p>
 <ul><li><b>Back up:</b> copy the folder shown beside <i>Calibrations and saved results</i>.</li><li><b>Update:</b> close DipDesk and run the newer installer. Your calibrations, results and settings are kept.</li><li><b>Remove:</b> use <i>Installed apps</i> in Windows Settings. It asks before deleting your calibrations.</li></ul>
 
 <h2 id="trouble" data-toc="When something isn't right" data-sub="Troubleshooting">When something isn't right</h2>
@@ -193,7 +217,8 @@
 <tr><td>The LOAD doesn't read close to 1.00</td><td>Clean and tighten the connectors, then calibrate again.</td></tr>
 <tr><td>SWR is HIGH on every band</td><td>Look for a break: a loose connector, the wrong coax, or an antenna switch in the wrong position. Cable Check can find a short or a break in the coax.</td></tr>
 <tr><td>Readings jump about</td><td>Strong local signals or a loose connection are likely. Raise <i>Average</i> and tighten the connectors. If touching the coax changes the reading, its shield is acting as part of the antenna, and a choke at the feedpoint may help.</td></tr>
-<tr><td>DipDesk opened in my web browser</td><td>The PC doesn't have Microsoft Edge WebView2. DipDesk still works in the browser. For its own window, install the WebView2 Runtime from Microsoft.</td></tr>
+<tr><td>“Not allowed to use” a port (Linux)</td><td>Unplug the NanoVNA and plug it back in. If that doesn't help, see <i>Permission</i> under Installing on Linux.</td></tr>
+<tr><td>DipDesk opened in my web browser</td><td>It still works there. For its own window, install the WebView2 Runtime from Microsoft on Windows, or Chromium on Linux.</td></tr>
 <tr><td>“DipDesk is still open” while installing</td><td>Close DipDesk, then choose Retry.</td></tr></table>
 <p>Still stuck? Open an issue at <a href="https://github.com/myqrplife/DipDesk/issues">github.com/myqrplife/DipDesk/issues</a>. Say which screen you were on, what it said, and the firmware version shown at the bottom left of the window.</p>
 

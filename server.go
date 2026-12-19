@@ -27,7 +27,7 @@ import (
 
 const (
 	appName    = "DipDesk"
-	appVersion = "0.2.6"
+	appVersion = "0.3.0"
 )
 
 //go:embed ui
@@ -88,6 +88,7 @@ type App struct {
 	addr     string
 	outDir   string
 	lastSeen time.Time
+	tickets  map[string]bool // one-time start addresses
 }
 
 func newApp(root, out string) *App {
@@ -113,6 +114,39 @@ func (a *App) listen() (net.Listener, error) {
 
 func (a *App) url() string { return "http://" + a.addr + "/?t=" + a.token }
 
+// ticket makes an address that opens the app once.
+func (a *App) ticket() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	k := hex.EncodeToString(b)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.tickets == nil {
+		a.tickets = map[string]bool{}
+	}
+	a.tickets[k] = true
+	return "http://" + a.addr + "/start?k=" + k
+}
+
+// ticketFrom asks another running copy for one. "" if it doesn't answer.
+func ticketFrom(base, token string) string {
+	r, err := http.NewRequest("GET", base+"/api/ticket", nil)
+	if err != nil {
+		return ""
+	}
+	r.Header.Set("X-Token", token)
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(r)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	var u string
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&u) != nil {
+		return ""
+	}
+	return u
+}
+
 func (a *App) handler() http.Handler {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	mux := http.NewServeMux()
@@ -121,6 +155,19 @@ func (a *App) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		files.ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/start", func(w http.ResponseWriter, r *http.Request) {
+		k := r.URL.Query().Get("k")
+		a.mu.Lock()
+		ok := a.tickets[k]
+		delete(a.tickets, k)
+		a.mu.Unlock()
+		if !ok {
+			http.Error(w, "This address has been used. Start DipDesk again.", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, "/?t="+a.token, http.StatusSeeOther)
 	})
 	api := func(path string, f func(*http.Request) (any, error)) {
 		mux.HandleFunc("/api/"+path, func(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +188,7 @@ func (a *App) handler() http.Handler {
 			json.NewEncoder(w).Encode(v)
 		})
 	}
+	api("ticket", func(*http.Request) (any, error) { return a.ticket(), nil })
 	api("state", a.apiState)
 	api("ports", func(*http.Request) (any, error) { return listPorts(), nil })
 	api("connect", a.apiConnect)

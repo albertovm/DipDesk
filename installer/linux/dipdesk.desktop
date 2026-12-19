@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DipDesk
+GenericName=Antenna analyzer
+Comment=Measure antennas, cables and filters with a NanoVNA
+Exec=dipdesk
+Icon=dipdesk
+Terminal=false
+Categories=Utility;HamRadio;
+Keywords=NanoVNA;antenna;SWR;VNA;ham;radio;
+StartupWMClass=dipdesk

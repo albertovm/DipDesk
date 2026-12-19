@@ -137,9 +137,9 @@ func (p *winPort) Close() error { return windows.CloseHandle(p.h) }
 // ---------------------------------------------------------------------------
 // Window and shell
 
-func runWindow(url, data string) bool {
+func runWindow(url, data string) (opened, closed bool) {
 	if v, err := webviewloader.GetInstalledVersion(); err != nil || v == "" {
-		return false
+		return false, false
 	}
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
@@ -149,14 +149,17 @@ func runWindow(url, data string) bool {
 		},
 	})
 	if w == nil {
-		return false
+		return false, false
 	}
 	defer w.Destroy()
 	w.SetSize(1080, 700, webview2.HintMin)
 	w.Navigate(url)
 	w.Run()
-	return true
+	return true, true
 }
+
+func claim(string, *App) (string, bool) { return "", true }
+func startURL(a *App) string            { return a.url() }
 
 func showError(s string) {
 	t, _ := windows.UTF16PtrFromString(s)
@@ -184,3 +187,5 @@ func documentsDir() string {
 	h, _ := os.UserHomeDir()
 	return h
 }
+
+const noBrowser = "DipDesk needs the Microsoft Edge WebView2 Runtime, or a web browser. Neither could be started."

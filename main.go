@@ -1,4 +1,4 @@
-// DipDesk: a Windows app for the NanoVNA-H4 in the style of the DipStick firmware.
+// DipDesk: a Windows and Linux app for the NanoVNA in the style of the DipStick firmware.
 //
 // This program is free software: you can redistribute it and/or modify it under
 // the terms of the GNU General Public License as published by the Free Software
@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -19,7 +21,7 @@ func main() {
 	serve := flag.Bool("serve", false, "print the address and serve, without opening a window")
 	data := flag.String("data", "", "folder for settings and calibrations")
 	out := flag.String("out", "", "folder for exported files")
-	simulate := flag.Bool("simulate", false, "act as an H4 on standard input and output (for testing)")
+	simulate := flag.Bool("simulate", false, "act as a NanoVNA on standard input and output (for testing)")
 	flag.Parse()
 	if *simulate {
 		simulateIO()
@@ -41,26 +43,44 @@ func main() {
 		showError("DipDesk could not start: " + err.Error())
 		os.Exit(1)
 	}
+	if !*serve {
+		if again, ok := claim(*data, app); !ok { // already running: bring up its window
+			if again == "" {
+				showError("DipDesk is already running, but did not answer. Close it and start it again.")
+				os.Exit(1)
+			}
+			if opened, _ := runWindow(again, *data); !opened {
+				openURL(again)
+			}
+			return
+		}
+	}
 	go http.Serve(l, app.handler())
 	if *serve {
 		fmt.Println(app.url())
+	}
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	go func() { // put the NanoVNA's settings back even when told to quit
+		<-stop
+		app.disconnect()
+		os.Exit(0)
+	}()
+	if *serve {
 		select {}
 	}
-	if !runWindow(app.url(), *data) {
-		// No WebView2 on this PC: use the default browser, and stop when its tab has gone quiet
-		if err := openURL(app.url()); err != nil {
-			showError("DipDesk needs the Microsoft Edge WebView2 Runtime, or a web browser. Neither could be started.")
+	opened, closed := runWindow(startURL(app), *data)
+	if !opened { // no window of our own: use the default browser
+		if err := openURL(startURL(app)); err != nil {
+			showError(noBrowser)
 			os.Exit(1)
 		}
-		for {
-			time.Sleep(10 * time.Second)
-			app.mu.Lock()
-			quiet := time.Since(app.lastSeen)
-			app.mu.Unlock()
-			if quiet > 3*time.Minute {
-				break
-			}
-		}
+	}
+	for !closed { // stop when its tab has gone quiet
+		time.Sleep(10 * time.Second)
+		app.mu.Lock()
+		closed = time.Since(app.lastSeen) > 3*time.Minute
+		app.mu.Unlock()
 	}
 	app.disconnect()
 }

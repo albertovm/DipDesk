@@ -1,0 +1,26 @@
+.TH DIPDESK 1 "" "DipDesk" "User Commands"
+.SH NAME
+dipdesk \- measure antennas, cables and filters with a NanoVNA
+.SH SYNOPSIS
+.B dipdesk
+[\fIoptions\fR]
+.SH DESCRIPTION
+Opens DipDesk in a window of its own if a Chromium-type browser is installed,
+or otherwise in the default web browser.
+.SH OPTIONS
+.TP
+.BI \-data " folder"
+Where to keep settings and calibrations. The default is ~/.config/DipDesk.
+.TP
+.BI \-out " folder"
+Where to put exported files. The default is DipDesk in your Documents folder.
+.TP
+.B \-serve
+Print the address and serve it, without opening a window.
+.TP
+.B \-simulate
+Act as a NanoVNA on standard input and output, for testing.
+.SH FILES
+.TP
+.I /usr/share/doc/dipdesk/DipDesk-User-Guide.pdf
+The user guide.
