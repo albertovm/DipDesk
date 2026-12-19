@@ -1,7 +1,5 @@
 # DipDesk 0.3.0
 
-# DipDesk 0.3.0
-
 A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
 **Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen. The Linux version is new, and has so far only been tested with a simulated NanoVNA.
