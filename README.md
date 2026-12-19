@@ -2,7 +2,7 @@
 
 A Windows app for the NanoVNA, in the style of the DipStick firmware. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
-**Status: early version, tested on a real NanoVNA** running stock NanoVNA-D firmware. Only one model has been tried so far, so others may not work. If a reading matters, check it against the NanoVNA's own screen.
+**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen.
 
 ![Antenna Check, with the SSB part of 20 m shaded (demo data)](docs/antenna-check.png)
 
