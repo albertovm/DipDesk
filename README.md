@@ -1,6 +1,6 @@
 # DipDesk 0.3.2
 
-A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
+A Windows, Linux and macOS app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
 **Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
 
@@ -40,6 +40,32 @@ On a small screen, such as a 1280 x 720 handheld, DipDesk uses a tighter layout.
 
 To remove it: `sudo apt remove dipdesk`. Your calibrations stay in `~/.config/DipDesk`.
 
+## Run it on macOS (preview)
+
+The macOS port uses the same interface and measurement code in a native Cocoa
+window with the system WebKit engine. It needs **macOS 13 Ventura or later**.
+The universal app supports Apple Silicon and Intel, without Go or a separate
+browser installed on the user's Mac.
+
+1. Unzip `DipDesk-x.y.z-macOS.zip` and drag **DipDesk.app** to Applications.
+2. Open DipDesk, close any other program using the NanoVNA, then connect it by USB.
+3. Choose the NanoVNA's `/dev/cu.*` port if it is not connected automatically.
+   Calibration and measurement follow the same steps as on Windows and Linux.
+
+**Preview status:** automated tests include a macOS pseudo-terminal binary
+round trip and read timeout. A real NanoVNA still needs to pass the
+[macOS acceptance checklist](docs/macos.md) before hardware support is confirmed.
+**TRY THE DEMO** works without a device.
+
+Settings and calibrations are in `~/Library/Application Support/DipDesk`;
+exports are in `~/Documents/DipDesk`. Finder access to Documents may require
+permission from macOS. Cmd+C/V/A work in text fields; use the View menu to zoom,
+Cmd+W to close, and Cmd+Q to quit. Closing the window disconnects the device.
+
+Development builds are ad-hoc signed, **not Apple-notarized**. macOS may block
+an app downloaded from the internet. For public distribution, build with a
+Developer ID certificate and notarization as described below.
+
 ## Screens
 
 | Screen | What it does |
@@ -77,6 +103,22 @@ Install Go 1.22 or later, then run in this folder:
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
     makensis -DVERSION=0.3.2 installer/dipdesk.nsi
+
+To build the macOS universal bundle, on a Mac with Xcode Command Line Tools
+and Go 1.25 or later, run:
+
+    sh installer/macos/build-app.sh
+
+This produces `dist/DipDesk.app` and `dist/DipDesk-x.y.z-macOS.zip`.
+Set `ARCHS=arm64` or `ARCHS=amd64` for one architecture. Cocoa/WebKit require
+CGO; the script enables it. For Developer ID signing and optional notarization:
+
+    CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+      NOTARY_PROFILE="your-keychain-profile" sh installer/macos/build-app.sh
+
+Omit both variables for a local ad-hoc signed build. `NOTARY_PROFILE` must name
+credentials previously stored by `xcrun notarytool store-credentials`.
+See [macOS implementation and validation](docs/macos.md) for details.
 
 To make the Debian packages, on Linux, run:
 
