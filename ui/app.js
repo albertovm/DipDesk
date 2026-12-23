@@ -46,7 +46,7 @@ const nap = (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); wake = (
 
 async function loop() {
   for (;;) {
-    const job = S?.connected && !paused && !busy ? V?.job?.() : null;
+    const job = S?.connected && !paused && !busy && !(S.file && last) ? V?.job?.() : null; // a file doesn't change: once per view
     if (!job) { await nap(250); continue; }
     const g = gen; ctl = new AbortController();
     try {
@@ -84,8 +84,31 @@ async function connect(port, auto) {
   catch (e) { connErr = auto && was ? was : e.message; triedPort = port; } // a failed try by itself keeps the reason it was lost
   connecting = ""; await refresh(); await loadSaved(); show(vName, true);
 }
-async function disconnect() { userOff = true; S.connected = false; ctl?.abort(); await api("disconnect", {}); await refresh(); await loadSaved(); show(vName, true); }
+async function disconnect() { fileRange = null; userOff = true; S.connected = false; ctl?.abort(); await api("disconnect", {}); await refresh(); await loadSaved(); show(vName, true); }
 function lost() { if (!connErr) connErr = /^Bridge|by (Wi-Fi|Bluetooth)/.test(S.device?.port || lastPortLabel) ? "Lost the wireless link: the bridge went out of range or was switched off, or the NanoVNA was unplugged from it." : "The NanoVNA was unplugged or switched off."; triedPort = ""; show(vName, true); }
+// ---------------------------------------------------------------- Touchstone files
+let fileRange = null; // the part of an open file that Charts and Filter / S21 show, or null for all of it
+const fileSpan = () => fileRange || [S.file.f0, S.file.f1];
+function openFile() {
+  const inp = h("input", { type: "file", accept: ".s1p,.s2p,.S1P,.S2P" });
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 20e6) return toast("That file is too big to be a Touchstone file from a NanoVNA.", true);
+    const go = async () => {
+      const text = await f.text();
+      try { await api("file", { do: "open", name: f.name, text }); } catch (e) { return toast(e.message, true); }
+      userOff = true; paused = false; fileRange = null; connErr = ""; await refresh();
+      const in_ = (x) => x.hi >= S.file.f0 && x.lo <= S.file.f1, m = (S.file.f0 + S.file.f1) / 2;
+      if (!in_(band())) { const b = S.bands.find((x) => x.lo <= m && x.hi >= m) || S.bands.find(in_); if (b) { S.target = 0; await save({ band: b.id }); } } // a band the file is about
+      const can = ["check", "charts", ...(S.file.s21 ? ["filter", "loss"] : [])];
+      show(can.includes(vName) && (vName !== "check" || in_(band())) ? vName : S.file.s21 ? "filter" : "charts");
+    };
+    if (S.connected && !S.file && !S.demo) ask("Open a file?", "Opening a file disconnects the NanoVNA. Connect it again when you've finished with the file.", "OPEN FILE", go); else go();
+  };
+  inp.click();
+}
+async function closeFile() { await disconnect(); }
+
 function lastBridge() { try { return localStorage.lastBridge || ""; } catch { return ""; } }
 let lastPortLabel = "";
 const portLabel = (name) => (S.ports || []).find((p) => p.name === name)?.label || (name.startsWith("wifi:") ? "the bridge at " + name.slice(5) : name.startsWith("ble:") ? "the bridge by Bluetooth" : name);
@@ -114,6 +137,7 @@ async function watch() {
 const MENU = [["check", "Antenna Check"], ["multi", "Multi-band Scan"], ["tune", "Tune Mode"], ["charts", "Charts"], ["cable", "Cable Check"], ["coax", "Coax Test"], ["filter", "Filter / S21"], ["loss", "Loss / Gain"], ["choke", "Choke Check"], ["saved", "Saved Results"], ["cal", "Calibrate"], ["settings", "Settings"]];
 
 function calFor(lo, hi) {                     // what would be used for lo..hi
+  if (S.file) return S.file.f1 >= lo && S.file.f0 <= hi ? { kind: "ok", name: "file", thru: S.file.s21 } : { kind: "none" };
   const c = S.cals.filter((k) => k.lo <= lo && k.hi >= hi).sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo))[0];
   return c ? { kind: "ok", name: c.name, thru: c.hasThru } : S.device?.ownCal ? { kind: "h4", name: "NanoVNA" } : { kind: "none" };
 }
@@ -130,23 +154,27 @@ function drawSide() {
   const bc = calFor(band().lo, band().hi);
   const info = { check: band().name, multi: "", tune: fFreq(set().tuneF), charts: "", cable: set().customVf ? "VF " + set().customVf.toFixed(2) : S.coax[set().coax].name, coax: "Z0, VF", filter: "", loss: band().name, choke: "PORT 2", saved: S.saved ? S.saved + " saved" : "none",
     cal: !S.cals.length ? ["START HERE", "warn"] : bc.kind === "ok" ? ["OK", "good"] : ["NEEDED", "warn"], settings: "" };
+  if (S.file) for (const k of Object.keys(VIEWS)) if (VIEWS[k].device) info[k] = "";
   const d = S.device;
   const y = $("side").scrollTop;
   swap($("side"), [
     h("div.brand", h("img", { src: "icon.svg", alt: "" }), "DIPDESK"),
-    h("nav", MENU.map(([k, t]) => { const v = info[k], a = Array.isArray(v); return h("button", { onclick: () => show(k), "aria-current": k === vName ? "page" : undefined }, t, h("small", { className: a ? v[1] : "" }, a ? v[0] : v)); })),
-    h("div.dev", S.connected ? [h("b", S.demo ? "Demo NanoVNA" : /V2/.test(d.board || "") ? d.board : "NanoVNA"), S.demo ? "Simulated readings" : `${(lastPortLabel = d.port)} · firmware ${d.version}`, h("button.key", { onclick: disconnect }, S.demo ? "LEAVE DEMO" : "DISCONNECT")]
+    h("nav", MENU.map(([k, t]) => { const v = info[k], a = Array.isArray(v); return h("button", { onclick: () => show(k), "aria-current": k === vName ? "page" : undefined, className: S.file && VIEWS[k].device ? "off" : "", title: S.file && VIEWS[k].device ? "Needs the NanoVNA: close the file first" : "" }, t, h("small", { className: a ? v[1] : "" }, a ? v[0] : v)); })),
+    h("div.dev", S.file ? [h("b", "File"), h("span.fname", { title: S.file.note || S.file.name }, S.file.name), `${mhzRange(S.file.f0, S.file.f1)} · ${S.file.points} points${S.file.s21 ? " · S11, S21" : " · S11"}`, h("div.acts", h("button.key", { onclick: openFile }, "OPEN"), h("button.key", { onclick: closeFile }, "CLOSE FILE"))]
+      : S.connected ? [h("b", S.demo ? "Demo NanoVNA" : /V2/.test(d.board || "") ? d.board : "NanoVNA"), S.demo ? "Simulated readings" : `${(lastPortLabel = d.port)} · firmware ${d.version}`, h("button.key", { onclick: disconnect }, S.demo ? "LEAVE DEMO" : "DISCONNECT")]
       : [h("b", connecting ? "Connecting…" : "Not connected"), connecting ? portLabel(connecting) : "Plug in the NanoVNA by USB, or use the DipDesk Bridge"])]);
   $("side").scrollTop = y;
 }
 
+const mhzRange = (a, b) => `${+(a / 1e6).toFixed(a < 1e8 ? 3 : 1)} to ${+(b / 1e6).toFixed(b < 1e8 ? 3 : 1)} MHz`;
+
 function drawStatus() {
   const c = last?.cal || calFor(...(V?.range?.() || [band().lo, band().hi]));
-  const cal = !S.connected ? null : c.kind === "ok" ? ["CAL OK", "good", "Corrected with " + c.name] : c.kind === "h4" ? ["NanoVNA CAL", "warn", "Using the calibration stored on the NanoVNA"] : ["NO CAL", "warn", "Readings are rough until you calibrate"];
+  const cal = !S.connected ? null : S.file ? ["FILE", "", "Readings from " + S.file.name + ", as the file has them"] : c.kind === "ok" ? ["CAL OK", "good", "Corrected with " + c.name] : c.kind === "h4" ? ["NanoVNA CAL", "warn", "Using the calibration stored on the NanoVNA"] : ["NO CAL", "warn", "Readings are rough until you calibrate"];
   const bat = S.device?.battery;
   swap($("status"), [
     h("h1", V.title.toUpperCase()), V.help && h("button.q", { title: "Help for this screen", onclick: () => showHelp(V) }, "?"), h("div.spacer"),
-    S.connected && V.job && h("div.cell", { className: "cell " + (paused ? "warn" : "muted") }, paused ? "PAUSED" : "LIVE"),
+    S.connected && !S.file && V.job && h("div.cell", { className: "cell " + (paused ? "warn" : "muted") }, paused ? "PAUSED" : "LIVE"),
     h("button.cell.acc", { onclick: pickBand, title: "Choose a band" }, band().name + " ▾"),
     cal && h("button.cell", { className: "cell " + cal[1], title: cal[2], onclick: () => show("cal") }, cal[0]),
     set().ref === 75 && h("div.cell", "75 Ω"),
@@ -170,8 +198,13 @@ function show(name, keep) {
   if (!keep) { V = null; }
   if (name !== vName) $("toast").className = "";
   vName = name; const next = VIEWS[name]; const fresh = V !== next; V = next; if (fresh) V.enter?.();
-  $("screen").replaceChildren(...(V.needs && !S.connected ? [connectPanel()] : [V.mount()].flat()));
+  $("screen").replaceChildren(...(V.needs && !S.connected ? [connectPanel()] : S.file && V.device ? [filePanel()] : [V.mount()].flat()));
   drawSide(); drawStatus(); drawKeys(); if (S.connected || !V.needs) V.update?.(); wake?.(); tipSync();
+}
+
+function filePanel() {
+  return h("div.connect", h("h2", `${V.title} needs the NanoVNA`), h("p", `You're looking at a file, ${S.file.name}. Antenna Check, Charts, Filter / S21 and Loss / Gain can show it. Close the file to use the NanoVNA again.`),
+    h("div.acts", h("button.key.main", { onclick: () => show("charts") }, "SHOW THE FILE IN CHARTS"), h("button.key", { onclick: closeFile }, "CLOSE FILE")));
 }
 
 function connectPanel() {
@@ -190,7 +223,10 @@ function connectPanel() {
     air.length > 0 && h("div.acts.bridges", air.map((p) => h("button.key", { className: "key" + (p.h4 ? " main" : ""), disabled: !!connecting || !p.h4, title: p.name.startsWith("ble:") ? p.name.slice(4) : p.name.slice(5), onclick: () => connect(p.name) },
       p.h4 ? "CONNECT: " + p.label : p.label + (p.busy ? " (in use)" : " (no NanoVNA plugged in)")))),
     h("div.addr", h("input", { id: "bridgeaddr", placeholder: "Address, e.g. 192.168.4.1", "aria-label": "Bridge address", onkeydown: (e) => { if (e.key === "Enter") byAddr(); } }),
-      h("button.key", { disabled: !!connecting, onclick: byAddr }, "CONNECT BY WI-FI")))));
+      h("button.key", { disabled: !!connecting, onclick: byAddr }, "CONNECT BY WI-FI")))),
+    h("h3", "Or look at a saved sweep"),
+    h("p", "Open a Touchstone file (.s1p or .s2p), from DipDesk or any other program, to see it on Antenna Check, Charts, Filter / S21 and Loss / Gain."),
+    h("div.acts", h("button.key", { disabled: !!connecting, onclick: openFile }, "OPEN TOUCHSTONE FILE")));
 }
 
 // ---------------------------------------------------------------- panels
@@ -310,7 +346,7 @@ async function report(s, o, name, title, rows) {
   c.fillStyle = "#000"; c.fillRect(0, 0, W, 112); c.fillStyle = p.shade; c.fillRect(0, 112, W, 5); c.fillRect(0, 0, 112, 112);
   c.strokeStyle = "#000"; c.lineWidth = 12; c.beginPath(); c.moveTo(14, 25); c.bezierCurveTo(38, 28, 42, 84, 58, 84); c.bezierCurveTo(74, 84, 77, 32, 98, 25); c.stroke(); // the app's icon
   c.textBaseline = "alphabetic"; c.fillStyle = p.shade; c.font = `700 40px ${FONT}`; c.fillText(title, 140, 56);
-  c.font = `20px ${FONT}`; c.fillStyle = "#cfcfcf"; c.fillText(`${s.at}   ·   NanoVNA   ·   ${s.points || s.s11.length + " points"}   ·   ${calNote(s.cal)}`, 140, 90);
+  c.font = `20px ${FONT}`; c.fillStyle = "#cfcfcf"; c.fillText(`${s.at}   ·   ${S.file ? "File " + S.file.name : "NanoVNA"}   ·   ${s.points || s.s11.length + " points"}   ·   ${calNote(s.cal)}`, 140, 90);
   if (S.demo) { c.fillStyle = "#ff9e1b"; c.font = `700 24px ${FONT}`; c.textAlign = "right"; c.fillText("SIMULATED DEMO DATA", W - 50, 54); c.textAlign = "left"; }
   const step = Math.min(84, 800 / rows.length); let y = 142;
   for (const [k, v, tone] of rows) {

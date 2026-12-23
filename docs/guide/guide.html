@@ -234,6 +234,17 @@
 <tr><td>REPORT</td><td>A one-page picture with the readings and the graph, to print or share.</td></tr></table>
 <figure class="med"><img src="img/report.png" alt="A report"><figcaption>A report from Antenna Check. Good readings are green, and poor ones are orange.</figcaption></figure>
 
+<h3 id="open" data-toc="Opening a Touchstone file" data-sub="Look at a saved sweep again">Opening a Touchstone file</h3>
+<p>DipDesk can open a .s1p or .s2p file, from DipDesk or any other program, and show it on the same screens as a live sweep. Press <span class="k">OPEN TOUCHSTONE FILE</span> on the connect screen or in Saved Results, or <span class="k">OPEN</span> under the file's name once one is open.</p>
+<figure><img src="img/file.png" alt="A Touchstone file on Charts"><figcaption>An antenna's .s1p file on Charts. The side panel names the file and its range.</figcaption></figure>
+<ul>
+<li><b>Charts</b> shows the whole file. Type a range to look closer, and <span class="k">WHOLE FILE</span> goes back.</li>
+<li><b>Antenna Check</b> shows the band you choose, if the file covers it.</li>
+<li><b>Filter / S21</b> and <b>Loss / Gain</b> need a .s2p file, which has S21.</li>
+<li>The other screens measure, so they need the NanoVNA. They are dimmed while a file is open.</li>
+</ul>
+<p>The readings are shown as the file has them: DipDesk's calibrations aren't applied, so the status bar says FILE. Between the file's own frequencies, DipDesk draws a straight line. Opening a file disconnects the NanoVNA; <span class="k">CLOSE FILE</span> goes back to the connect screen. Files that use another reference impedance, such as 75 Ω, are converted to 50 Ω. Files of Z-, Y- or more than 2-port data can't be opened.</p>
+
 <h2 id="settings" data-toc="Settings" data-sub="Theme, region, units and tool tips">Settings</h2>
 <figure><img src="img/settings.png" alt="Settings"></figure>
 <table><thead><tr><th style="width:1.8in">Setting</th><th>Notes</th></tr></thead>

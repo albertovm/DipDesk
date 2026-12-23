@@ -61,6 +61,7 @@ let kind = "swr", scale = 4, geo = null;
 const DETAIL = [101, 201, 401, 801, 1601, 3201, 6401];
 
 function detailTools() {
+  if (S.file) return []; // a file has the points it has
   const mx = S.device?.maxPoints || 401;
   return [h("label", "Points ", h("select.field.plain", { title: "More than the NanoVNA's own limit joins several sweeps", onchange: async (e) => { await save({ points: +e.target.value }); e.target.blur(); restart(true); } },
     DETAIL.map((n) => h("option", { value: n, selected: n === set().points }, n + (n > mx ? ` (×${Math.ceil(n / mx)})` : ""))))),
@@ -185,30 +186,31 @@ VIEWS.charts = {
   title: "Charts", needs: true, chart: true,
   help: ["SWR, Smith, R + jX and return loss, across the band or any range you type.", "Click or drag on the chart to move the marker; its readings are underneath. Double-click to put it back on the lowest SWR. On the Smith chart the green circle is SWR 2:1: inside it is under 2.",
     "#DETAIL", "The NanoVNA measures a limited number of points at once. Choose more and DipDesk joins several sweeps, which shows narrow dips over a wide range but takes longer. Average reduces noise."],
-  lo: () => set().chartLo || viewRange(band())[0], hi: () => set().chartHi || viewRange(band())[1],
-  range() { return set().chartLo ? [this.lo(), this.hi()] : [band().lo, band().hi]; },
-  job() { return set().chartLo ? { f0: this.lo(), f1: this.hi(), points: set().points, avg: set().avg } : bandSweep(this.lo(), this.hi()); },
+  lo: () => S.file ? fileSpan()[0] : set().chartLo || viewRange(band())[0], hi: () => S.file ? fileSpan()[1] : set().chartHi || viewRange(band())[1],
+  range() { return S.file || set().chartLo ? [this.lo(), this.hi()] : [band().lo, band().hi]; },
+  job() { return S.file ? { f0: this.lo(), f1: this.hi(), points: Math.min(6401, Math.max(set().points, S.file.points)), avg: 1 } : set().chartLo ? { f0: this.lo(), f1: this.hi(), points: set().points, avg: set().avg } : bandSweep(this.lo(), this.hi()); },
   tabs: kindTabs,
   mount() {
-    const ap = async (lo, hi) => { if (hi - lo < 1000) return toast("The high end must be above the low end.", true); marker = null; await save({ chartLo: lo, chartHi: hi }); show("charts", true); restart(); };
+    const ap = async (lo, hi) => { if (hi - lo < 1000) return toast("The high end must be above the low end.", true); marker = null; if (S.file) fileRange = [lo, hi]; else await save({ chartLo: lo, chartHi: hi }); show("charts", true); restart(); };
     return chartPane([freqField("clo", this.lo(), (f) => ap(f, this.hi()), "field.plain"), "to", freqField("chi", this.hi(), (f) => ap(this.lo(), f), "field.plain"), "MHz",
-      set().chartLo ? h("button.key", { onclick: async () => { await save({ chartLo: 0, chartHi: 0 }); show("charts", true); restart(); } }, "BACK TO " + band().name) : null]);
+      S.file ? fileRange && h("button.key", { onclick: () => { fileRange = null; marker = null; show("charts", true); restart(); } }, "WHOLE FILE") : set().chartLo ? h("button.key", { onclick: async () => { await save({ chartLo: 0, chartHi: 0 }); show("charts", true); restart(); } }, "BACK TO " + band().name) : null]);
   },
   update() { markBoxes(); paint(chartOpts({ band: band() })); drawKeys(); },
-  name: () => set().chartLo ? `${(set().chartLo / 1e6).toFixed(3)}-${(set().chartHi / 1e6).toFixed(3)}MHz` : band().name,
+  name: () => S.file ? S.file.name.replace(/\.[^.]*$/, "") : set().chartLo ? `${(set().chartLo / 1e6).toFixed(3)}-${(set().chartHi / 1e6).toFixed(3)}MHz` : band().name,
   keys() {
-    return [["▼ BAND", () => stepBand(-1)], ["BAND", pickBand], ["▲ BAND", () => stepBand(1)], pauseKey(), null, ["S1P", () => exportAs("s1p", last, this.name()), ready()], ["CSV", () => exportAs("csv", last, this.name()), ready()], ["REPORT", () => {
+    return [...(S.file ? [["OPEN FILE", openFile]] : [["▼ BAND", () => stepBand(-1)], ["BAND", pickBand], ["▲ BAND", () => stepBand(1)], pauseKey()]), null, ["S1P", () => exportAs("s1p", last, this.name()), ready()], ["CSV", () => exportAs("csv", last, this.name()), ready()], ["REPORT", () => {
       const i = markIndex(), g = last.s11[i], c = last.check;
       report(last, chartOpts({ band: band() }), this.name() + "-" + kind, KINDS.find((k) => k[0] === kind)[1] + " chart", [["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`], ["Lowest SWR", c.open ? "no load" : `${fSwr(c.swr)} at ${fFreq(c.fDip)}`], ["Marker", fFreq(freqOf(last, i), 4)], ["SWR at marker", fSwr(swrOf(g, set().ref))], ["Impedance at marker", fZ(zOf(g))], ["Return loss at marker", rlOf(g, set().ref).toFixed(1) + " dB"], ["Reference", set().ref + " Ω"]]);
     }, { main: true, ...ready() }]];
   },
-  onkey(k, go) { if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); },
+  onkey(k, go) { if (S.file) return; if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); },
 };
 
 // ---------------------------------------------------------------- Multi-band Scan
 let mGroup = 0, mRes = {}, mNow = -1, mStop = false, mView = "list", mWide = {}, mCtl = null;
 let mZoom = null, mFine = null, mTimer, mFineCtl = null; // the part zoomed in on, and its own closer sweep
 VIEWS.multi = {
+  device: true, // needs the NanoVNA itself, not a file
   title: "Multi-band Scan", needs: true,
   get chart() { return mView === "sweep"; },
   help: ["Good for fan dipoles, end-fed wires and verticals: see every band of a group together. Click a band to open it in Antenna Check.",
@@ -314,6 +316,7 @@ VIEWS.multi = {
 // ---------------------------------------------------------------- Tune Mode
 const STEPS = [100, 1e3, 1e4, 1e5, 1e6]; let tStep = 2, tBest = 0, tHist = [], tWhen = [];
 VIEWS.tune = {
+  device: true, // needs the NanoVNA itself, not a file
   title: "Tune Mode", needs: true,
   help: ["One frequency, measured live: for adjusting a tuner, a matching network or a whip while you watch.", "Type the frequency, or move it by the step with − and + (or the up and down arrows). The white line on the meter is the best SWR since you arrived at this frequency."],
   enter() { tBest = 0; tHist = []; tWhen = []; },
@@ -351,6 +354,7 @@ const vfNow = () => set().customVf || S.coax[set().coax].vf;
 const len = (m, other) => (set().metres !== !!other) ? [m.toFixed(m < 10 ? 2 : 1), "m"] : [(m * 3.28084).toFixed(m * 3.28084 < 10 ? 2 : 1), "ft"];
 const coaxPicker = (then) => [h("select.field", { onchange: async (e) => { const v = +e.target.value; await save(v < 0 ? { customVf: vfNow() } : { coax: v, customVf: 0 }); drawSide(); then(); } }, S.coax.map((c, i) => h("option", { value: i, selected: !set().customVf && i === set().coax }, `${c.name}  (VF ${c.vf.toFixed(2)})`)), h("option", { value: -1, selected: !!set().customVf }, "Custom VF"))];
 VIEWS.cable = {
+  device: true, // needs the NanoVNA itself, not a file
   title: "Cable Check", needs: true,
   help: ["Connect the coax to PORT 1 and leave the far end open, with nothing on it. Choose the coax and press MEASURE.", "Length comes from the coax's velocity factor, so the right type matters. If you don't know it, measure it with Coax Test.",
     "Loss is one way through the whole run. If the far end reads as a short, the length shown is the distance to it: look for a short or a crushed spot there.", "Needs the HF calibration. VHF / UHF makes short cables more exact and adds loss at those bands; LoRa / 33cm adds 868 and 915 MHz. For 23cm, calibrate it under One band only."],
@@ -377,6 +381,7 @@ VIEWS.cable = {
 // ---------------------------------------------------------------- Coax Test
 let cx = { step: 0, len: "" };
 VIEWS.coax = {
+  device: true, // needs the NanoVNA itself, not a file
   title: "Coax Test", needs: true,
   help: ["Measures a cable's impedance (Z0) and, if you know its real length, its velocity factor (VF). Handy for unmarked coax and home-made lines.", "It measures with the far end open, then shorted: Z0 is the square root of Z open times Z short, so it needs no length or VF. Needs the HF calibration, and VHF / UHF for short cables.", "USE VF saves the measured velocity factor for Cable Check."],
   range: () => [1.5e6, 31e6], enter() { cx = { step: 0, len: cx.len }; },
@@ -401,13 +406,14 @@ VIEWS.filter = {
   title: "Filter / S21", needs: true, chart: true,
   help: ["Measures what passes from PORT 1 to PORT 2: filters, duplexers, attenuators, cable loss, chokes.", "Connect the input to PORT 1 and the output to PORT 2. The screen works out the filter type, its −3 dB points and the loss.",
     "#CALIBRATION", "For accurate gain, calibrate the range with “Include PORT 2” ticked. That adds a THRU step: a cable joining the two ports.", "#AMPLIFIERS", "Never feed an amplifier's output into PORT 2 without an attenuator: it can damage the NanoVNA."],
-  range: () => [set().filterLo, set().filterHi], follow: (s) => s.filter.kind === "band-stop" ? s.filter.minF : s.filter.peakF,
-  job: () => ({ f0: set().filterLo, f1: set().filterHi, points: set().points, avg: set().avg, s21: true }),
+  range: () => S.file ? fileSpan() : [set().filterLo, set().filterHi], follow: (s) => s.filter.kind === "band-stop" ? s.filter.minF : s.filter.peakF,
+  job() { const [f0, f1] = this.range(); return { f0, f1, points: S.file ? Math.min(6401, Math.max(set().points, S.file.points)) : set().points, avg: S.file ? 1 : set().avg, s21: true }; },
   tabs: () => h("button", { role: "tab", "aria-selected": "true" }, "S21 gain"),
   mount() {
-    const ap = async (lo, hi) => { if (hi - lo < 1000) return toast("The high end must be above the low end.", true); marker = null; await save({ filterLo: lo, filterHi: hi }); show("filter", true); restart(); };
+    const ap = async (lo, hi) => { if (hi - lo < 1000) return toast("The high end must be above the low end.", true); marker = null; if (S.file) fileRange = [lo, hi]; else await save({ filterLo: lo, filterHi: hi }); show("filter", true); restart(); };
+    const [lo, hi] = this.range();
     return [h("div.left", h("div.hero", { "data-tip": "LOOKS LIKE" }, h("div", h("label", "LOOKS LIKE"), h("div.num.word", { id: "fk" }, "–"), h("div.muted", { id: "fs" }))), row("INSERTION LOSS", "fl", "", "INSERTION LOSS"), row("−3 dB, LOW SIDE", "f1", "", "−3 dB, LOW SIDE"), row("−3 dB, HIGH SIDE", "f2", "", "−3 dB, HIGH SIDE"), row("WIDTH", "fw", "", "WIDTH"), row("CENTER", "fc", "", "CENTER"), row("Q", "fq", "", "Q (FILTER)"), row("DEEPEST", "fd", "", "DEEPEST"), h("p.note.warn", { id: "fn" })),
-      chartPane([h("label", h("input", { type: "checkbox", checked: fS11, onchange: (e) => { fS11 = e.target.checked; V.update(); } }), " S11"), freqField("flo", set().filterLo, (f) => ap(f, set().filterHi), "field.plain"), "to", freqField("fhi", set().filterHi, (f) => ap(set().filterLo, f), "field.plain"), "MHz"])];
+      chartPane([h("label", h("input", { type: "checkbox", checked: fS11, onchange: (e) => { fS11 = e.target.checked; V.update(); } }), " S11"), freqField("flo", lo, (f) => ap(f, this.range()[1]), "field.plain"), "to", freqField("fhi", hi, (f) => ap(this.range()[0], f), "field.plain"), "MHz", S.file && fileRange && h("button.key", { onclick: () => { fileRange = null; marker = null; show("filter", true); restart(); } }, "WHOLE FILE")])];
   },
   rows(f) { const has = !["none", "flat"].includes(f.kind), q = (v) => has && v ? fFreq(v) : "–"; return { fl: f.kind === "none" ? "–" : (-f.peakDb).toFixed(2) + " dB at " + fFreq(f.peakF), f1: q(f.loF), f2: q(f.hiF), fw: q(f.width), fc: q(f.centerF), fq: has && f.q ? f.q.toFixed(2) : "–", fd: f.minDb < -75 ? "below −75 dB" : `${cap(f.minDb, 1)} dB at ${fFreq(f.minF)}` }; },
   names: { none: "No signal", flat: "Passes all", "low-pass": "Low-pass", "high-pass": "High-pass", "band-pass": "Band-pass", "band-stop": "Band-stop" },
@@ -416,11 +422,11 @@ VIEWS.filter = {
     put("fk", f ? this.names[f.kind] : sweepErr || (paused ? "Paused" : "Sweeping…")); if (!f) { put("marks"); return; }
     put("fs", f.kind === "none" ? "Nothing arrives at PORT 2. Check both connections." : "in this range");
     for (const [k, v] of Object.entries(this.rows(f))) put(k, v);
-    put("fn", last.cal.kind === "ok" && last.cal.thru ? "" : last.cal.kind === "h4" ? "Uses the calibration stored on the NanoVNA, which may not cover this range or PORT 2." : "No PORT 2 calibration for this range: gain is only rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
+    put("fn", S.file || last.cal.kind === "ok" && last.cal.thru ? "" : last.cal.kind === "h4" ? "Uses the calibration stored on the NanoVNA, which may not cover this range or PORT 2." : "No PORT 2 calibration for this range: gain is only rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
     const i = markIndex(), g = last.s21[i];
     put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(dbOf(g), 2) + " dB"), box("S21 PHASE", cap(Math.atan2(g[1], g[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
   },
-  keys() { const n = `S21-${(set().filterLo / 1e6).toFixed(2)}-${(set().filterHi / 1e6).toFixed(2)}MHz`; return [pauseKey(), null, ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21. The NanoVNA cannot measure S12 and S22, so they are zero." }], ["CSV", () => exportAs("csv", last, n), ready()], ["REPORT", () => { const r = this.rows(last.filter); report(last, { kind: "s21", mk: markIndex(), showS11: fS11 }, n, "Filter: " + this.names[last.filter.kind].toLowerCase(), [["Insertion loss", r.fl], ["−3 dB, low side", r.f1], ["−3 dB, high side", r.f2], ["Width", r.fw], ["Center", r.fc], ["Q", r.fq], ["Deepest", r.fd]]); }, { main: true, ...ready() }]]; },
+  keys() { const [a, b] = this.range(), n = S.file ? S.file.name.replace(/\.[^.]*$/, "") + "-S21" : `S21-${(a / 1e6).toFixed(2)}-${(b / 1e6).toFixed(2)}MHz`; return [S.file ? ["OPEN FILE", openFile] : pauseKey(), null, ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21. The NanoVNA cannot measure S12 and S22, so they are zero." }], ["CSV", () => exportAs("csv", last, n), ready()], ["REPORT", () => { const r = this.rows(last.filter); report(last, { kind: "s21", mk: markIndex(), showS11: fS11 }, n, "Filter: " + this.names[last.filter.kind].toLowerCase(), [["Insertion loss", r.fl], ["−3 dB, low side", r.f1], ["−3 dB, high side", r.f2], ["Width", r.fw], ["Center", r.fc], ["Q", r.fq], ["Deepest", r.fd]]); }, { main: true, ...ready() }]]; },
 };
 
 // ---------------------------------------------------------------- Loss / Gain (DipStick DT-2.0)
@@ -440,7 +446,7 @@ VIEWS.loss = {
     let lo = lWide ? m / 3 : vl, hi = lWide ? m * 3 + m / 8 : vh;
     lo = Math.max(1e4, lo); hi = Math.min(1.5e9, hi);
     const cs = thruFor(b.lo, b.hi), seen = (k) => Math.min(k.hi, hi) - Math.max(k.lo, lo);
-    if (cs.length && !cs.some((k) => k.lo <= lo && k.hi >= hi)) { const k = cs.sort((p, q) => seen(q) - seen(p) || (p.hi - p.lo) - (q.hi - q.lo))[0]; lo = Math.max(lo, k.lo); hi = Math.min(hi, k.hi); }
+    if (!S.file && cs.length && !cs.some((k) => k.lo <= lo && k.hi >= hi)) { const k = cs.sort((p, q) => seen(q) - seen(p) || (p.hi - p.lo) - (q.hi - q.lo))[0]; lo = Math.max(lo, k.lo); hi = Math.min(hi, k.hi); }
     return [lo, hi];
   },
   follow: () => { const b = band(); return (b.lo + b.hi) / 2; }, // until moved, the marker sits on the middle of the band
@@ -456,7 +462,7 @@ VIEWS.loss = {
   },
   wide(on) { lWide = on; marker = null; last = null; show("loss", true); restart(); },
   update() {
-    const [f0, f1] = this.range(), b = band(), cal = thruFor(b.lo, b.hi).length > 0;
+    const [f0, f1] = this.range(), b = band(), cal = !!S.file || thruFor(b.lo, b.hi).length > 0;
     put("lr", `${(f0 / 1e6).toFixed(f0 < 1e8 ? 3 : 1)} to ${(f1 / 1e6).toFixed(f1 < 1e8 ? 3 : 1)} MHz`);
     put("ln", cal ? "" : last?.cal.kind === "h4" ? "No calibration here has the THRU step, so this uses the one stored on the NanoVNA: treat it as rough. In Calibrate, choose a range that covers this band and tick Include PORT 2." : "No calibration with the THRU step covers this band, so the readings are rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
     paint(last ? { kind: "loss", mk: markIndex(), band: b } : { empty: sweepErr || "Sweeping…" }); drawKeys();
@@ -473,7 +479,7 @@ VIEWS.loss = {
   keys() {
     const n = `${band().name}-loss${lWide ? "-wide" : ""}`;
     return [["▼ BAND", () => stepBand(-1), { title: "Down arrow" }], ["BAND", pickBand], ["▲ BAND", () => stepBand(1), { title: "Up arrow" }], [lWide ? "BAND ONLY" : "WIDE", () => this.wide(!lWide), { title: "W" }], pauseKey(), null,
-      ["FILTER", () => { const [lo, hi] = this.range(); save({ filterLo: lo, filterHi: hi }).then(() => show("filter")); }, { title: "Read this curve as a filter on Filter / S21" }],
+      ["FILTER", () => { const [lo, hi] = this.range(); if (S.file) { fileRange = [lo, hi]; show("filter"); } else save({ filterLo: lo, filterHi: hi }).then(() => show("filter")); }, { title: "Read this curve as a filter on Filter / S21" }],
       ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21" }], ["CSV", () => exportAs("csv", last, n), ready()],
       ["REPORT", () => { const g = last.s21.map(dbOf), i = markIndex(); let k = 0; g.forEach((q, j) => { if (q > g[k]) k = j; });
         report(last, { kind: "loss", mk: i, band: band() }, n, `Loss / Gain, ${band().name}${lWide ? ", wide" : ""}`, [[g[i] > 0.5 ? "Gain at marker" : "Loss at marker", (g[i] < -60 ? "at least 60 dB" : fDb(g[i])) + " at " + fFreq(freqOf(last, i), 4)], [g[k] > 0.5 ? "Most gain" : "Least loss", (g[k] < -60 ? "over 60 dB" : fDb(g[k])) + " at " + fFreq(freqOf(last, k))], ["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`]]); }, { main: true, ...ready() }]];
@@ -487,6 +493,7 @@ const ckStars = (db) => { const v = -Math.round(-db), n = v <= -33 ? 5 : v <= -3
 const fOhm = (z) => z >= 1000 ? (z / 1000).toFixed(z >= 10000 ? 0 : 1) + " kΩ" : Math.round(z) + " Ω";
 const fCk = (db) => db < -60 ? "< −60 dB" : (Math.round(Math.abs(db)) === 0 ? "" : db < 0 ? "−" : "+") + Math.round(Math.abs(db)) + " dB";
 VIEWS.choke = {
+  device: true, // needs the NanoVNA itself, not a file
   title: "Choke Check", needs: true,
   help: ["How much a common-mode choke blocks on each band: 160m to 10m on the HF all bands calibration, and 6m and 2m on VHF / UHF. More dB down is better: 30 dB is about 3 kΩ, a good choke.",
     "#CONNECTING IT", "The signal must go through the SHIELD, not the inside of the coax. Join the shield at one end of the choke to the center pin of PORT 1, and the shield at the other end to the center pin of PORT 2.",
@@ -542,6 +549,7 @@ VIEWS.choke = {
 
 // ---------------------------------------------------------------- Saved Results
 VIEWS.saved = {
+  keys: () => [["OPEN TOUCHSTONE FILE", openFile, { title: "Look at a .s1p or .s2p file on Antenna Check, Charts, Filter / S21 and Loss / Gain" }]],
   title: "Saved Results", help: ["Results you saved in Antenna Check. COMPARE lays the saved curve under a live sweep of the same band: before and after a trim, a storm or a new feedline.", "Type a note beside a result to remember what it was."],
   mount() {
     const l = [...(S.savedList || [])].reverse();
@@ -566,6 +574,7 @@ function portPicture(thru) {
     (thru ? `<path d="M82 100C82 20 168 20 168 100" fill="none" stroke="var(--accent)" stroke-width="9"/>` : `<path d="M158 8h20v52h16L168 94L142 60h16z" fill="var(--accent)"/>`));
 }
 VIEWS.cal = {
+  device: true, // needs the NanoVNA itself, not a file
   title: "Calibrate", needs: true,
   help: ["You need the OPEN, SHORT and LOAD that came with the NanoVNA. It takes about a minute, and every band in the range is then ready to measure. If you attach the wrong part, DipDesk tells you.",
     "Calibrations are kept on this PC. Nothing is written to the NanoVNA, and its own calibration stays as it is.", "#WHEN TO REDO IT", "Calibrate again if you add a cable or adapter between the NanoVNA and what you measure, or if readings of the LOAD drift away from 1.00.",

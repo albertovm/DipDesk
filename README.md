@@ -1,4 +1,4 @@
-# DipDesk 0.5.0
+# DipDesk 0.6.0
 
 A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, and should work with the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA as they come, so there is nothing to flash.
 
@@ -8,7 +8,7 @@ A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware f
 
 ![Multi-band Scan as a single sweep (demo data)](docs/single-sweep.png)
 
-**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 31 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
+**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 32 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
 
 ## Run it on Windows
 
@@ -93,6 +93,8 @@ New in 0.5.0, and **not yet tested on real hardware**. An ESP32-S3 board with th
 
 Exports: Touchstone (.s1p, .s2p), CSV and a one-page picture, into `Documents\DipDesk`.
 
+**Opening Touchstone files:** a .s1p or .s2p file, from DipDesk or another program, can be opened and shown on Antenna Check, Charts, Filter / S21 and Loss / Gain, as the file has it. Press OPEN TOUCHSTONE FILE on the connect screen or in Saved Results.
+
 ## Good to know
 
 - **New to this?** Rest the mouse on a reading with a dotted underline for a plain definition. *Tool tips* in Settings turns these on or off.
@@ -114,7 +116,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.5.0 installer/dipdesk.nsi
+    makensis -DVERSION=0.6.0 installer/dipdesk.nsi
 
 To make the Debian packages, on Linux, run:
 

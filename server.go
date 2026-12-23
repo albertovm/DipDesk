@@ -27,7 +27,7 @@ import (
 
 const (
 	appName    = "DipDesk"
-	appVersion = "0.5.0"
+	appVersion = "0.6.0"
 )
 
 //go:embed ui
@@ -90,6 +90,7 @@ type App struct {
 	lastSeen time.Time
 	tickets  map[string]bool // one-time start addresses
 	choke    *chokeState
+	file     *tsFile // a Touchstone file being looked at, in place of the NanoVNA
 }
 
 func newApp(root, out string) *App {
@@ -191,6 +192,7 @@ func (a *App) handler() http.Handler {
 	}
 	api("ticket", func(*http.Request) (any, error) { return a.ticket(), nil })
 	api("state", a.apiState)
+	api("file", a.apiFile)
 	api("ports", func(*http.Request) (any, error) { return allPorts(), nil })
 	api("connect", a.apiConnect)
 	api("disconnect", func(*http.Request) (any, error) { a.disconnect(); return nil, nil })
@@ -274,6 +276,10 @@ func (a *App) apiState(*http.Request) (any, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if f := a.file; f != nil {
+		st["connected"] = true
+		st["file"] = map[string]any{"name": f.Name, "note": f.Note, "f0": f.lo(), "f1": f.hi(), "points": len(f.F), "s21": f.S21 != nil}
+	}
 	if a.sim != nil {
 		st["demo"] = map[string]any{"attached": a.sim.Attached(), "parts": simParts}
 	}
@@ -311,7 +317,7 @@ func (a *App) setSim(s *Sim) {
 func (a *App) disconnect() {
 	a.mu.Lock()
 	dev := a.dev
-	a.dev, a.cal = nil, nil
+	a.dev, a.cal, a.file = nil, nil, nil
 	a.setSim(nil)
 	a.mu.Unlock()
 	if dev != nil {
@@ -413,6 +419,9 @@ func (a *App) pickCal(lo, hi float64, needThru bool) *Calibration {
 func (a *App) device() (*Device, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.file != nil {
+		return nil, userError("That needs the NanoVNA. Close the file first.")
+	}
 	if a.dev == nil {
 		return nil, userError("The NanoVNA is not connected.")
 	}
@@ -425,6 +434,12 @@ const maxFreq = 1.5e9
 
 // sweep measures with the best calibration there is for calLo..calHi.
 func (a *App) sweep(ctx context.Context, f0, f1 float64, n, avg int, w21 bool, calLo, calHi float64) (s11, s21 []complex128, u usedCal, err error) {
+	a.mu.Lock()
+	file := a.file
+	a.mu.Unlock()
+	if file != nil {
+		return file.sweep(f0, f1, n, w21)
+	}
 	dev, err := a.device()
 	if err != nil {
 		return
@@ -487,6 +502,11 @@ func (a *App) apiSweep(r *http.Request) (any, error) {
 	if q.CalLo == 0 {
 		q.CalLo, q.CalHi = q.F0, q.F1
 	}
+	a.mu.Lock()
+	if a.file != nil { // show what the file has of this range
+		q.F0, q.F1 = max(q.F0, a.file.lo()), min(q.F1, a.file.hi())
+	}
+	a.mu.Unlock()
 	s11, s21, u, err := a.sweep(r.Context(), q.F0, q.F1, q.Points, q.Avg, q.S21, q.CalLo, q.CalHi)
 	if err != nil {
 		return nil, err
