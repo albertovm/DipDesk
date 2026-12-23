@@ -1,0 +1,21 @@
+DipDesk for Mac
+
+1. Drag DipDesk into Applications.
+
+2. The first time, macOS stops it, because DipDesk isn't from an Apple
+   developer account. It says Apple could not verify it. Choose Done.
+
+3. Open System Settings, then Privacy & Security. Near the bottom, beside
+   "DipDesk was blocked", choose Open Anyway, and confirm with your password.
+
+   (On macOS 14 or earlier you can instead Control-click DipDesk in
+   Applications, choose Open, then Open again.)
+
+After that, DipDesk opens normally.
+
+The NanoVNA needs no driver: plug it in by USB and it appears in DipDesk.
+If you use the DipDesk Bridge, allow DipDesk to find devices on your local
+network, and to use Bluetooth, when macOS asks.
+
+DipDesk is free software under the GNU GPL v3 or later.
+https://github.com/myqrplife/DipDesk

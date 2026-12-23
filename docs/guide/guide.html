@@ -69,6 +69,16 @@
 <li><b>Update:</b> close DipDesk and install the newer package the same way.</li>
 <li><b>Remove:</b> type <code>sudo apt remove dipdesk</code>, or use dnf or zypper on an RPM system. Your calibrations and files stay.</li></ul>
 
+<h2 id="mac" data-toc="Installing on a Mac" data-sub="Apple Silicon and Intel, macOS 11 or later">Installing on a Mac</h2>
+<div class="box"><p><b>Not yet tested on a real Mac.</b> The Mac version is new in 0.6.0. If something doesn't work, please report it.</p></div>
+<ol>
+<li>Download <b>DipDesk-x.y.z-Mac.dmg</b> from <a href="https://github.com/myqrplife/DipDesk/releases">github.com/myqrplife/DipDesk/releases</a>, open it, and drag DipDesk into Applications. One download works on Apple Silicon and Intel Macs.</li>
+<li>DipDesk isn't from an Apple developer account, so the first time, macOS stops it and says Apple could not verify it. Choose <b>Done</b>.</li>
+<li>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Near the bottom, beside “DipDesk was blocked”, choose <b>Open Anyway</b> and confirm. After that DipDesk opens normally. On macOS 14 or earlier you can instead Control-click DipDesk in Applications and choose <b>Open</b>.</li>
+<li>Switch on the NanoVNA and plug it in. It needs no driver.</li>
+</ol>
+<p>If you use the DipDesk Bridge, allow DipDesk to find devices on your local network, and to use Bluetooth, when macOS asks. Files go to the <b>DipDesk</b> folder in your Documents, as on Windows.</p>
+
 <h2 id="window" data-toc="Finding your way around" data-sub="The window, its status bar and the mouse">Finding your way around</h2>
 <figure><img src="img/check.png" alt="The DipDesk window with numbered parts">{{win}}</figure>
 <table><thead><tr><th style="width:.4in"></th><th style="width:1.45in">Part</th><th>What it's for</th></tr></thead>
@@ -244,6 +254,15 @@
 <li>The other screens measure, so they need the NanoVNA. They are dimmed while a file is open.</li>
 </ul>
 <p>The readings are shown as the file has them: DipDesk's calibrations aren't applied, so the status bar says FILE. Between the file's own frequencies, DipDesk draws a straight line. Opening a file disconnects the NanoVNA; <span class="k">CLOSE FILE</span> goes back to the connect screen. Files that use another reference impedance, such as 75 Ω, are converted to 50 Ω. Files of Z-, Y- or more than 2-port data can't be opened.</p>
+<h4>As a reference behind live readings</h4>
+<p>To compare a change, such as a trimmed antenna, a new feedline or a retuned filter, tick <b>Use it as a reference behind live readings</b> beside <span class="k">OPEN TOUCHSTONE FILE</span> before you open the file. The NanoVNA stays connected, and the file is drawn as a dashed grey line behind the live curve on Antenna Check, Charts, Filter / S21 and Loss / Gain, wherever it covers the range.</p>
+<figure><img src="img/reference.png" alt="A reference behind a live Antenna Check"><figcaption>The dashed line is the antenna before trimming, from a file; the yellow curve is live. REFERENCE SWR gives the old reading at the marker.</figcaption></figure>
+<ul>
+<li>Under the chart, <b>REFERENCE SWR</b> or <b>REFERENCE S21</b> gives the file's reading at the marker, beside the live one.</li>
+<li>Antenna Check shows the reference's SWR at the target under the verdict.</li>
+<li><b>REF</b> in the status bar shows a reference is in use. Click it to remove the reference, or use <span class="k">REMOVE REFERENCE</span> in the side panel.</li>
+</ul>
+<p>The tick is remembered. A COMPARE from Saved Results takes the place of the reference on Antenna Check while it's on.</p>
 
 <h2 id="settings" data-toc="Settings" data-sub="Theme, region, units and tool tips">Settings</h2>
 <figure><img src="img/settings.png" alt="Settings"></figure>

@@ -1,6 +1,6 @@
 # DipDesk 0.6.0
 
-A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, and should work with the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA as they come, so there is nothing to flash.
+A Windows, Mac and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, and should work with the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA as they come, so there is nothing to flash.
 
 **Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. **The SAA-2N and LiteVNA have not been tested:** support for the NanoVNA V2 family is new in 0.5.0 and so far tested only against a simulated V2. See [NanoVNA V2, SAA-2N and LiteVNA](#nanovna-v2-saa-2n-and-litevna) for what to expect. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
 
@@ -8,7 +8,7 @@ A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware f
 
 ![Multi-band Scan as a single sweep (demo data)](docs/single-sweep.png)
 
-**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 32 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
+**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 34 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
 
 ## Run it on Windows
 
@@ -20,6 +20,18 @@ A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware f
 No NanoVNA to hand? Press **TRY THE DEMO**. Demo calibrations and results are kept apart from real ones, and demo files are marked as simulated.
 
 Needs 64-bit Windows 10 or 11. The window uses Microsoft Edge WebView2, which Windows 11 includes and most Windows 10 PCs already have. Without it, DipDesk opens in your web browser.
+
+## Run it on a Mac
+
+New in 0.6.0, and **not yet tested on a real Mac**. One download works on Apple Silicon and Intel Macs with macOS 11 Big Sur or later.
+
+1. Open `DipDesk-x.y.z-Mac.dmg` and drag DipDesk into Applications.
+2. DipDesk isn't from an Apple developer account, so the first time, macOS stops it and says Apple could not verify it. Choose *Done*, then open **System Settings → Privacy & Security**, and beside "DipDesk was blocked" choose **Open Anyway**. After that it opens normally.
+3. Switch on the NanoVNA and plug it in. It needs no driver.
+
+If you use the DipDesk Bridge, allow DipDesk to find devices on your local network, and to use Bluetooth, when macOS asks.
+
+The Mac version is built on GitHub's Mac machines for each release (`.github/workflows/mac.yml`, using `installer/mac/build-mac.sh`).
 
 ## Run it on Debian, Ubuntu or Raspberry Pi OS
 
@@ -93,7 +105,7 @@ New in 0.5.0, and **not yet tested on real hardware**. An ESP32-S3 board with th
 
 Exports: Touchstone (.s1p, .s2p), CSV and a one-page picture, into `Documents\DipDesk`.
 
-**Opening Touchstone files:** a .s1p or .s2p file, from DipDesk or another program, can be opened and shown on Antenna Check, Charts, Filter / S21 and Loss / Gain, as the file has it. Press OPEN TOUCHSTONE FILE on the connect screen or in Saved Results.
+**Opening Touchstone files:** a .s1p or .s2p file, from DipDesk or another program, can be opened and shown on Antenna Check, Charts, Filter / S21 and Loss / Gain, as the file has it. Press OPEN TOUCHSTONE FILE on the connect screen or in Saved Results. Tick *Use it as a reference behind live readings* first to keep the NanoVNA connected and draw the file as a dashed line behind the live curve, with its reading at the marker, to compare a change.
 
 ## Good to know
 

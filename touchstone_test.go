@@ -106,3 +106,18 @@ func TestFileAsDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A reference covers only its own part of a sweep, at the sweep's spacing.
+func TestReferencePart(t *testing.T) {
+	f, _ := parseTouchstone("r.s2p", "# MHz S RI R 50\n14 0 0 1 0 0 0 0 0\n14.35 0.5 0 0.5 0 0 0 0 0\n")
+	r := f.part(13.825e6, 14.525e6, 401)
+	if r == nil || r["f0"].(float64) != 14e6 || r["f1"].(float64) != 14.35e6 {
+		t.Fatal(r)
+	}
+	if n := len(r["s11"].([][2]float64)); n != 201 || len(r["s21"].([][2]float64)) != n {
+		t.Fatal(n)
+	}
+	if f.part(7e6, 7.3e6, 101) != nil {
+		t.Fatal("a reference outside the sweep")
+	}
+}

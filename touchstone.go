@@ -255,6 +255,39 @@ func (a *App) apiFile(r *http.Request) (any, error) {
 	case "close":
 		a.disconnect()
 		return nil, nil
+	case "ref": // behind live readings: the NanoVNA stays connected
+		t, err := parseTouchstone(q.Name, q.Text)
+		if err != nil {
+			return nil, userError("Can't open " + filepath.Base(q.Name) + ": " + err.Error() + ".")
+		}
+		a.mu.Lock()
+		a.ref = t
+		a.mu.Unlock()
+		return map[string]any{"f0": t.lo(), "f1": t.hi()}, nil
+	case "unref":
+		a.mu.Lock()
+		a.ref = nil
+		a.mu.Unlock()
+		return nil, nil
 	}
 	return nil, userError("bad request")
+}
+
+// part is the reference's share of a sweep over f0..f1 of n points, at the same
+// spacing, or nil when it has none of it.
+func (t *tsFile) part(f0, f1 float64, n int) map[string]any {
+	if t == nil || n < 2 || f1 <= f0 {
+		return nil
+	}
+	lo, hi := max(f0, t.lo()), min(f1, t.hi())
+	if hi <= lo {
+		return nil
+	}
+	m := max(2, int(math.Round(float64(n-1)*(hi-lo)/(f1-f0)))+1)
+	s11, s21 := t.sample(lo, hi, m)
+	r := map[string]any{"f0": lo, "f1": hi, "s11": round6(s11), "name": t.Name}
+	if s21 != nil {
+		r["s21"] = round6(s21)
+	}
+	return r
 }

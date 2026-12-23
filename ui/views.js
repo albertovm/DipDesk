@@ -100,7 +100,8 @@ const chartOpts = (extra) => ({ kind, scale, z0: set().ref, mk: markIndex(), ...
 function markBoxes() {
   if (!last) return put("marks");
   const i = markIndex(), g = last.s11[i], z = zOf(g), f = freqOf(last, i), lc = fLC(z[1], f);
-  put("marks", box(marker == null ? "MARKER, BEST SWR" : "MARKER", fFreq(f, 4), "MARKER"), box("SWR", fSwr(swrOf(g, set().ref))), box("IMPEDANCE", fZ(z)), box("RETURN LOSS", rlOf(g, set().ref).toFixed(1) + " dB"), box("|Z|", cap(Math.hypot(...z), 1) + " Ω"), box(...lc));
+  const rg = !compare && refAt(f);
+  put("marks", box(marker == null ? "MARKER, BEST SWR" : "MARKER", fFreq(f, 4), "MARKER"), box("SWR", fSwr(swrOf(g, set().ref))), rg && box("REFERENCE SWR", fSwr(swrOf(rg, set().ref))), box("IMPEDANCE", fZ(z)), box("RETURN LOSS", rlOf(g, set().ref).toFixed(1) + " dB"), box("|Z|", cap(Math.hypot(...z), 1) + " Ω"), !rg && box(...lc));
 }
 
 function freqField(id, hz, apply, cls = "field") {
@@ -130,7 +131,9 @@ function trimHint(s) {
   return [(r < 1 ? "▼ SHORTEN " : "▲ LENGTHEN ") + pct.toFixed(1) + "%", "", `dip is ${fFreq(Math.abs(c.fDip - t))} ${r < 1 ? "below" : "above"} target`];
 }
 const modeShade = () => ({ segs: band().segs[set().mode], modeName: S.modes[set().mode] });
-const refCurve = () => compare && { ...compare };
+const refCurve = () => compare ? { ...compare } : last?.ref || null;
+// The reference file's reading at frequency f, or null where it doesn't cover it
+function refAt(f, which = "s11") { const r = last?.ref, v = r?.[which]; if (!v || f < r.f0 - 1 || f > r.f1 + 1) return null; return v[Math.round((f - r.f0) / (r.f1 - r.f0) * (v.length - 1))]; }
 VIEWS.check = {
   title: "Antenna Check", needs: true, chart: true,
   help: ["The big number is the SWR at your target, rated GOOD, OK or HIGH and with up to five squares. BEST SWR is the lowest point of the sweep and where it is.",
@@ -162,7 +165,7 @@ VIEWS.check = {
     if (c.open) { num.textContent = "No load"; num.classList.add("warn"); for (const k of ["best", "reso", "zt", "bw", "edges"]) put(k, "–"); put("tag"); put("trim", s.cal.kind === "none" ? h("strong.warn", "NOT CALIBRATED") : "Nothing is taking power. Check the coax and connector."); return; }
     const r = checkRows(s), v = c.flat ? ["FLAT", "warn", ""] : verdict(r.tSwr);
     num.textContent = fSwr(r.tSwr);
-    put("tag", h("div.tag", { className: "tag " + v[1] }, v[0]), h("div.muted", compare ? `was ${fSwr(compare.tSwr)}` : v[2]), s.cal.kind === "ok" && !c.flat ? stars(r.tSwr) : null);
+    put("tag", h("div.tag", { className: "tag " + v[1] }, v[0]), h("div.muted", compare ? `was ${fSwr(compare.tSwr)}` : refAt(target()) ? `reference ${fSwr(swrOf(refAt(target()), set().ref))}` : v[2]), s.cal.kind === "ok" && !c.flat ? stars(r.tSwr) : null);
     put("best", r.best).className = c.dipBelow || c.dipAbove ? "warn" : ""; put("reso", r.reso).className = r.pure ? "good" : ""; put("zt", r.z); put("bw", r.width); put("edges", r.edges);
     const t = trimHint(s); put("trim", h("strong", { className: t[1] }, t[0]), h("span", t[2]));
   },
@@ -195,12 +198,12 @@ VIEWS.charts = {
     return chartPane([freqField("clo", this.lo(), (f) => ap(f, this.hi()), "field.plain"), "to", freqField("chi", this.hi(), (f) => ap(this.lo(), f), "field.plain"), "MHz",
       S.file ? fileRange && h("button.key", { onclick: () => { fileRange = null; marker = null; show("charts", true); restart(); } }, "WHOLE FILE") : set().chartLo ? h("button.key", { onclick: async () => { await save({ chartLo: 0, chartHi: 0 }); show("charts", true); restart(); } }, "BACK TO " + band().name) : null]);
   },
-  update() { markBoxes(); paint(chartOpts({ band: band() })); drawKeys(); },
+  update() { markBoxes(); paint(chartOpts({ band: band(), ref: refCurve() })); drawKeys(); },
   name: () => S.file ? S.file.name.replace(/\.[^.]*$/, "") : set().chartLo ? `${(set().chartLo / 1e6).toFixed(3)}-${(set().chartHi / 1e6).toFixed(3)}MHz` : band().name,
   keys() {
     return [...(S.file ? [["OPEN FILE", openFile]] : [["▼ BAND", () => stepBand(-1)], ["BAND", pickBand], ["▲ BAND", () => stepBand(1)], pauseKey()]), null, ["S1P", () => exportAs("s1p", last, this.name()), ready()], ["CSV", () => exportAs("csv", last, this.name()), ready()], ["REPORT", () => {
       const i = markIndex(), g = last.s11[i], c = last.check;
-      report(last, chartOpts({ band: band() }), this.name() + "-" + kind, KINDS.find((k) => k[0] === kind)[1] + " chart", [["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`], ["Lowest SWR", c.open ? "no load" : `${fSwr(c.swr)} at ${fFreq(c.fDip)}`], ["Marker", fFreq(freqOf(last, i), 4)], ["SWR at marker", fSwr(swrOf(g, set().ref))], ["Impedance at marker", fZ(zOf(g))], ["Return loss at marker", rlOf(g, set().ref).toFixed(1) + " dB"], ["Reference", set().ref + " Ω"]]);
+      report(last, chartOpts({ band: band(), ref: refCurve() }), this.name() + "-" + kind, KINDS.find((k) => k[0] === kind)[1] + " chart", [["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`], ["Lowest SWR", c.open ? "no load" : `${fSwr(c.swr)} at ${fFreq(c.fDip)}`], ["Marker", fFreq(freqOf(last, i), 4)], ["SWR at marker", fSwr(swrOf(g, set().ref))], ["Impedance at marker", fZ(zOf(g))], ["Return loss at marker", rlOf(g, set().ref).toFixed(1) + " dB"], ["Reference", set().ref + " Ω"]]);
     }, { main: true, ...ready() }]];
   },
   onkey(k, go) { if (S.file) return; if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); },
@@ -418,15 +421,15 @@ VIEWS.filter = {
   rows(f) { const has = !["none", "flat"].includes(f.kind), q = (v) => has && v ? fFreq(v) : "–"; return { fl: f.kind === "none" ? "–" : (-f.peakDb).toFixed(2) + " dB at " + fFreq(f.peakF), f1: q(f.loF), f2: q(f.hiF), fw: q(f.width), fc: q(f.centerF), fq: has && f.q ? f.q.toFixed(2) : "–", fd: f.minDb < -75 ? "below −75 dB" : `${cap(f.minDb, 1)} dB at ${fFreq(f.minF)}` }; },
   names: { none: "No signal", flat: "Passes all", "low-pass": "Low-pass", "high-pass": "High-pass", "band-pass": "Band-pass", "band-stop": "Band-stop" },
   update() {
-    const f = last?.filter; paint({ kind: "s21", mk: markIndex(), showS11: fS11 }); drawKeys(); if (!$("fk")) return;
+    const f = last?.filter; paint({ kind: "s21", mk: markIndex(), showS11: fS11, ref: last?.ref }); drawKeys(); if (!$("fk")) return;
     put("fk", f ? this.names[f.kind] : sweepErr || (paused ? "Paused" : "Sweeping…")); if (!f) { put("marks"); return; }
     put("fs", f.kind === "none" ? "Nothing arrives at PORT 2. Check both connections." : "in this range");
     for (const [k, v] of Object.entries(this.rows(f))) put(k, v);
     put("fn", S.file || last.cal.kind === "ok" && last.cal.thru ? "" : last.cal.kind === "h4" ? "Uses the calibration stored on the NanoVNA, which may not cover this range or PORT 2." : "No PORT 2 calibration for this range: gain is only rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
     const i = markIndex(), g = last.s21[i];
-    put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(dbOf(g), 2) + " dB"), box("S21 PHASE", cap(Math.atan2(g[1], g[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
+    put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(dbOf(g), 2) + " dB"), box("S21 PHASE", cap(Math.atan2(g[1], g[0]) * 180 / Math.PI, 1) + "°"), refAt(freqOf(last, i), "s21") && box("REFERENCE S21", cap(dbOf(refAt(freqOf(last, i), "s21")), 2) + " dB"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
   },
-  keys() { const [a, b] = this.range(), n = S.file ? S.file.name.replace(/\.[^.]*$/, "") + "-S21" : `S21-${(a / 1e6).toFixed(2)}-${(b / 1e6).toFixed(2)}MHz`; return [S.file ? ["OPEN FILE", openFile] : pauseKey(), null, ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21. The NanoVNA cannot measure S12 and S22, so they are zero." }], ["CSV", () => exportAs("csv", last, n), ready()], ["REPORT", () => { const r = this.rows(last.filter); report(last, { kind: "s21", mk: markIndex(), showS11: fS11 }, n, "Filter: " + this.names[last.filter.kind].toLowerCase(), [["Insertion loss", r.fl], ["−3 dB, low side", r.f1], ["−3 dB, high side", r.f2], ["Width", r.fw], ["Center", r.fc], ["Q", r.fq], ["Deepest", r.fd]]); }, { main: true, ...ready() }]]; },
+  keys() { const [a, b] = this.range(), n = S.file ? S.file.name.replace(/\.[^.]*$/, "") + "-S21" : `S21-${(a / 1e6).toFixed(2)}-${(b / 1e6).toFixed(2)}MHz`; return [S.file ? ["OPEN FILE", openFile] : pauseKey(), null, ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21. The NanoVNA cannot measure S12 and S22, so they are zero." }], ["CSV", () => exportAs("csv", last, n), ready()], ["REPORT", () => { const r = this.rows(last.filter); report(last, { kind: "s21", mk: markIndex(), showS11: fS11, ref: last.ref }, n, "Filter: " + this.names[last.filter.kind].toLowerCase(), [["Insertion loss", r.fl], ["−3 dB, low side", r.f1], ["−3 dB, high side", r.f2], ["Width", r.fw], ["Center", r.fc], ["Q", r.fq], ["Deepest", r.fd]]); }, { main: true, ...ready() }]]; },
 };
 
 // ---------------------------------------------------------------- Loss / Gain (DipStick DT-2.0)
@@ -465,7 +468,7 @@ VIEWS.loss = {
     const [f0, f1] = this.range(), b = band(), cal = !!S.file || thruFor(b.lo, b.hi).length > 0;
     put("lr", `${(f0 / 1e6).toFixed(f0 < 1e8 ? 3 : 1)} to ${(f1 / 1e6).toFixed(f1 < 1e8 ? 3 : 1)} MHz`);
     put("ln", cal ? "" : last?.cal.kind === "h4" ? "No calibration here has the THRU step, so this uses the one stored on the NanoVNA: treat it as rough. In Calibrate, choose a range that covers this band and tick Include PORT 2." : "No calibration with the THRU step covers this band, so the readings are rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
-    paint(last ? { kind: "loss", mk: markIndex(), band: b } : { empty: sweepErr || "Sweeping…" }); drawKeys();
+    paint(last ? { kind: "loss", mk: markIndex(), band: b, ref: last.ref } : { empty: sweepErr || "Sweeping…" }); drawKeys();
     if (!last) { put("lv", "–"); put("ls", sweepErr || (paused ? "Paused" : "Sweeping…")); put("marks"); return; }
     const g = last.s21.map(dbOf), i = markIndex(), v = g[i]; let k = 0;
     g.forEach((q, j) => { if (q > g[k]) k = j; });
@@ -474,7 +477,8 @@ VIEWS.loss = {
     put("ls", "at " + fFreq(freqOf(last, i), 4));
     put("lp-l", g[k] > 0.5 ? "MOST GAIN" : "LEAST LOSS"); put("lp", `${g[k] < -60 ? "over 60 dB" : fDb(g[k])} at ${fFreq(freqOf(last, k))}`); put("lm", fFreq(freqOf(last, i), 4));
     const q = last.s21[i];
-    put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(v, 2) + " dB"), box("S21 PHASE", cap(Math.atan2(q[1], q[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
+    const rq = refAt(freqOf(last, i), "s21");
+    put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(v, 2) + " dB"), rq && box("REFERENCE S21", cap(dbOf(rq), 2) + " dB"), box("S21 PHASE", cap(Math.atan2(q[1], q[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
   },
   keys() {
     const n = `${band().name}-loss${lWide ? "-wide" : ""}`;
@@ -482,7 +486,7 @@ VIEWS.loss = {
       ["FILTER", () => { const [lo, hi] = this.range(); if (S.file) { fileRange = [lo, hi]; show("filter"); } else save({ filterLo: lo, filterHi: hi }).then(() => show("filter")); }, { title: "Read this curve as a filter on Filter / S21" }],
       ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21" }], ["CSV", () => exportAs("csv", last, n), ready()],
       ["REPORT", () => { const g = last.s21.map(dbOf), i = markIndex(); let k = 0; g.forEach((q, j) => { if (q > g[k]) k = j; });
-        report(last, { kind: "loss", mk: i, band: band() }, n, `Loss / Gain, ${band().name}${lWide ? ", wide" : ""}`, [[g[i] > 0.5 ? "Gain at marker" : "Loss at marker", (g[i] < -60 ? "at least 60 dB" : fDb(g[i])) + " at " + fFreq(freqOf(last, i), 4)], [g[k] > 0.5 ? "Most gain" : "Least loss", (g[k] < -60 ? "over 60 dB" : fDb(g[k])) + " at " + fFreq(freqOf(last, k))], ["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`]]); }, { main: true, ...ready() }]];
+        report(last, { kind: "loss", mk: i, band: band(), ref: last.ref }, n, `Loss / Gain, ${band().name}${lWide ? ", wide" : ""}`, [[g[i] > 0.5 ? "Gain at marker" : "Loss at marker", (g[i] < -60 ? "at least 60 dB" : fDb(g[i])) + " at " + fFreq(freqOf(last, i), 4)], [g[k] > 0.5 ? "Most gain" : "Least loss", (g[k] < -60 ? "over 60 dB" : fDb(g[k])) + " at " + fFreq(freqOf(last, k))], ["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`]]); }, { main: true, ...ready() }]];
   },
   onkey(k, go) { if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); else if (k === "w") go(() => this.wide(!lWide)); },
 };
@@ -549,11 +553,10 @@ VIEWS.choke = {
 
 // ---------------------------------------------------------------- Saved Results
 VIEWS.saved = {
-  keys: () => [["OPEN TOUCHSTONE FILE", openFile, { title: "Look at a .s1p or .s2p file on Antenna Check, Charts, Filter / S21 and Loss / Gain" }]],
   title: "Saved Results", help: ["Results you saved in Antenna Check. COMPARE lays the saved curve under a live sweep of the same band: before and after a trim, a storm or a new feedline.", "Type a note beside a result to remember what it was."],
   mount() {
     const l = [...(S.savedList || [])].reverse();
-    return h("div.wide.list.saved", l.map((r) => h("div.item", h("strong", S.bands[r.band].name), h("span.muted", r.created), h("input.field.plain", { value: r.note, placeholder: "Add a note", onchange: async (e) => { r.note = e.target.value; await api("results", { id: r.id, note: r.note }).catch((q) => toast(q.message, true)); } }),
+    return h("div.wide.list.saved", h("div.item.filebar", h("button.key", { onclick: openFile, title: "Look at a .s1p or .s2p file on Antenna Check, Charts, Filter / S21 and Loss / Gain" }, "OPEN TOUCHSTONE FILE"), refBox()), l.map((r) => h("div.item", h("strong", S.bands[r.band].name), h("span.muted", r.created), h("input.field.plain", { value: r.note, placeholder: "Add a note", onchange: async (e) => { r.note = e.target.value; await api("results", { id: r.id, note: r.note }).catch((q) => toast(q.message, true)); } }),
       h("span.end", stars(r.tSwr), h("span", { className: r.tSwr <= 1.5 ? "good" : r.tSwr > 2 ? "warn" : "" }, `${fSwr(r.tSwr)} at ${fFreq(r.target)}`), h("span.muted.best", `best ${fSwr(r.swr)} · ${fFreq(r.fDip)}`),
         h("button.key", { onclick: async () => { await save({ band: r.band }); S.target = r.target; compare = r; V?.leave?.(); V = null; last = null; marker = null; const c = compare; vName = "check"; show("check", true); compare = c; V.update(); } }, "COMPARE"),
         h("button.key", { onclick: () => exportAs("s1p", { ...r, at: r.created, cal: { kind: "ok", name: r.cal.replace("calibration: ", "") } }, `${S.bands[r.band].name}-saved-${r.id}`) }, "S1P"),

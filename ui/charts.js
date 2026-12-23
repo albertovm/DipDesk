@@ -193,7 +193,8 @@ function drawChart(c, w, h, p, s, o) {
       const y = a.y(-60); c.save(); c.fillStyle = p.muted; c.globalAlpha = .1; c.fillRect(a.L, y, a.pw, a.T + a.ph - y); c.restore();
       c.fillStyle = p.muted; c.font = `13px ${FONT}`; c.textAlign = "right"; c.textBaseline = "top"; c.fillText("too faint to measure", a.L + a.pw - 6, y + 4);
     }
-    legend(c, a, [["S21 (dB)", p.trace]]);
+    legend(c, a, [["S21 (dB)", p.trace], o.ref?.s21 && ["Reference", p.muted]]);
+    if (o.ref?.s21) trace(c, a, o.ref.s21.length, (i) => a.x(freqOf(o.ref, i)), (i) => a.y(Math.max(top - span, dbOf(o.ref.s21[i]))), p.muted, 2, [5, 4]);
     trace(c, a, n, (i) => a.x(F(i)), (i) => a.y(g[i]), color);
     if (o.mk != null) { vline(c, a, a.x(F(o.mk)), p.strong); dot(c, a.x(F(o.mk)), a.y(g[o.mk]), p); }
     a.pts = (i) => [[a.x(F(i)), a.y(g[i])]];
@@ -205,7 +206,8 @@ function drawChart(c, w, h, p, s, o) {
     if (o.showS11) trace(c, a, n, (i) => a.x(F(i)), (i) => a.y(-rlOf(s.s11[i], 50)), p.good, 1.5);
     const fl = s.filter;
     if (fl && fl.kind !== "none" && fl.kind !== "flat") for (const f of [fl.loF, fl.hiF]) if (f) vline(c, a, a.x(f), p.accent, [4, 4]);
-    legend(c, a, [["S21 gain (dB)", p.trace], o.showS11 && ["S11 (dB)", p.good]]);
+    legend(c, a, [["S21 gain (dB)", p.trace], o.showS11 && ["S11 (dB)", p.good], o.ref?.s21 && ["Reference", p.muted]]);
+    if (o.ref?.s21) trace(c, a, o.ref.s21.length, (i) => a.x(freqOf(o.ref, i)), (i) => a.y(Math.max(lo, dbOf(o.ref.s21[i]))), p.muted, 2, [5, 4]);
     trace(c, a, n, (i) => a.x(F(i)), (i) => a.y(g[i]), color);
     if (o.mk != null) { vline(c, a, a.x(F(o.mk)), p.strong); dot(c, a.x(F(o.mk)), a.y(g[o.mk]), p); }
     a.pts = (i) => [[a.x(F(i)), a.y(g[i])], o.showS11 && [a.x(F(i)), a.y(-rlOf(s.s11[i], 50))]].filter(Boolean);

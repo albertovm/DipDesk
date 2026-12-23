@@ -1,0 +1,39 @@
+# Builds the Mac version on GitHub's Mac machines, which have Apple's tools.
+# On every push to main it checks the Mac build; when a release is published it
+# attaches DipDesk-VERSION-Mac.dmg to it.
+name: Mac
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Test
+        run: go test .
+        env:
+          DIPDESK_NO_BLE: "1" # a test program may not touch Bluetooth on macOS
+      - name: Build DipDesk.app and the .dmg
+        run: sh installer/mac/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DipDesk-Mac
+          path: dist/DipDesk-*-Mac.dmg
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/DipDesk-*-Mac.dmg --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

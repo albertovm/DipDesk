@@ -91,6 +91,7 @@ type App struct {
 	tickets  map[string]bool // one-time start addresses
 	choke    *chokeState
 	file     *tsFile // a Touchstone file being looked at, in place of the NanoVNA
+	ref      *tsFile // a Touchstone file drawn behind live readings, to compare a change
 }
 
 func newApp(root, out string) *App {
@@ -279,6 +280,9 @@ func (a *App) apiState(*http.Request) (any, error) {
 	if f := a.file; f != nil {
 		st["connected"] = true
 		st["file"] = map[string]any{"name": f.Name, "note": f.Note, "f0": f.lo(), "f1": f.hi(), "points": len(f.F), "s21": f.S21 != nil}
+	}
+	if f := a.ref; f != nil {
+		st["ref"] = map[string]any{"name": f.Name, "f0": f.lo(), "f1": f.hi(), "s21": f.S21 != nil}
 	}
 	if a.sim != nil {
 		st["demo"] = map[string]any{"attached": a.sim.Attached(), "parts": simParts}
@@ -518,6 +522,12 @@ func (a *App) apiSweep(r *http.Request) (any, error) {
 		"at": time.Now().Format("2006-01-02 15:04:05")}
 	if q.S21 {
 		out["s21"], out["filter"] = round6(s21), analyzeFilter(q.F0, q.F1, s21)
+	}
+	a.mu.Lock()
+	ref := a.ref
+	a.mu.Unlock()
+	if r := ref.part(q.F0, q.F1, len(s11)); r != nil {
+		out["ref"] = r
 	}
 	return out, nil
 }

@@ -1,4 +1,4 @@
-//go:build linux || windows
+//go:build linux || windows || (darwin && cgo)
 
 package main
 
@@ -7,6 +7,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,10 @@ func (f *bridgeFinder) setBLE(s string) { f.mu.Lock(); f.bleState = s; f.mu.Unlo
 
 func (f *bridgeFinder) bleLoop() {
 	a := bluetooth.DefaultAdapter
+	if os.Getenv("DIPDESK_NO_BLE") != "" {
+		f.setBLE("off")
+		return
+	}
 	if err := a.Enable(); err != nil {
 		f.setBLE("off")
 		return

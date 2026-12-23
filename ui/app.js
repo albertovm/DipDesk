@@ -89,11 +89,21 @@ function lost() { if (!connErr) connErr = /^Bridge|by (Wi-Fi|Bluetooth)/.test(S.
 // ---------------------------------------------------------------- Touchstone files
 let fileRange = null; // the part of an open file that Charts and Filter / S21 show, or null for all of it
 const fileSpan = () => fileRange || [S.file.f0, S.file.f1];
+let asRef = (() => { try { return localStorage.asRef === "1"; } catch { return false; } })(); // open files as a reference behind live readings
+const refBox = () => h("label.refbox", { title: "The file is drawn as a dashed line behind the live readings, on Antenna Check, Charts, Filter / S21 and Loss / Gain. The NanoVNA stays connected." },
+  h("input", { type: "checkbox", checked: asRef, onchange: (e) => { asRef = e.target.checked; try { localStorage.asRef = asRef ? "1" : ""; } catch {} } }), " Use it as a reference behind live readings");
+async function clearRef() { await api("file", { do: "unref" }); await refresh(); drawAll(); restart(true); }
+
 function openFile() {
   const inp = h("input", { type: "file", accept: ".s1p,.s2p,.S1P,.S2P" });
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
     if (f.size > 20e6) return toast("That file is too big to be a Touchstone file from a NanoVNA.", true);
+    if (asRef) {
+      try { await api("file", { do: "ref", name: f.name, text: await f.text() }); } catch (e) { return toast(e.message, true); }
+      await refresh(); restart(true); drawAll();
+      return toast(`Reference: ${f.name}. It shows as a dashed line behind live readings where it covers them.`);
+    }
     const go = async () => {
       const text = await f.text();
       try { await api("file", { do: "open", name: f.name, text }); } catch (e) { return toast(e.message, true); }
@@ -162,7 +172,8 @@ function drawSide() {
     h("nav", MENU.map(([k, t]) => { const v = info[k], a = Array.isArray(v); return h("button", { onclick: () => show(k), "aria-current": k === vName ? "page" : undefined, className: S.file && VIEWS[k].device ? "off" : "", title: S.file && VIEWS[k].device ? "Needs the NanoVNA: close the file first" : "" }, t, h("small", { className: a ? v[1] : "" }, a ? v[0] : v)); })),
     h("div.dev", S.file ? [h("b", "File"), h("span.fname", { title: S.file.note || S.file.name }, S.file.name), `${mhzRange(S.file.f0, S.file.f1)} · ${S.file.points} points${S.file.s21 ? " · S11, S21" : " · S11"}`, h("div.acts", h("button.key", { onclick: openFile }, "OPEN"), h("button.key", { onclick: closeFile }, "CLOSE FILE"))]
       : S.connected ? [h("b", S.demo ? "Demo NanoVNA" : /V2/.test(d.board || "") ? d.board : "NanoVNA"), S.demo ? "Simulated readings" : `${(lastPortLabel = d.port)} · firmware ${d.version}`, h("button.key", { onclick: disconnect }, S.demo ? "LEAVE DEMO" : "DISCONNECT")]
-      : [h("b", connecting ? "Connecting…" : "Not connected"), connecting ? portLabel(connecting) : "Plug in the NanoVNA by USB, or use the DipDesk Bridge"])]);
+      : [h("b", connecting ? "Connecting…" : "Not connected"), connecting ? portLabel(connecting) : "Plug in the NanoVNA by USB, or use the DipDesk Bridge"]),
+    ...[S.ref && h("div.dev.refline", h("b", "Reference"), h("span.fname", { title: S.ref.name }, S.ref.name), `${mhzRange(S.ref.f0, S.ref.f1)} · dashed line`, h("button.key", { onclick: clearRef }, "REMOVE REFERENCE"))].filter(Boolean)]);
   $("side").scrollTop = y;
 }
 
@@ -177,6 +188,7 @@ function drawStatus() {
     S.connected && !S.file && V.job && h("div.cell", { className: "cell " + (paused ? "warn" : "muted") }, paused ? "PAUSED" : "LIVE"),
     h("button.cell.acc", { onclick: pickBand, title: "Choose a band" }, band().name + " ▾"),
     cal && h("button.cell", { className: "cell " + cal[1], title: cal[2], onclick: () => show("cal") }, cal[0]),
+    S.ref && h("button.cell", { className: "cell muted", title: `Reference: ${S.ref.name}, the dashed line. Click to remove it.`, onclick: () => ask("Remove the reference?", S.ref.name + " stops showing behind the readings.", "REMOVE", clearRef) }, "REF"),
     set().ref === 75 && h("div.cell", "75 Ω"),
     S.connected && bat >= 0 && h("div.cell", { title: "NanoVNA battery" }, bat + "%")].filter(Boolean));
   const dm = $("demo"); dm.hidden = !S.demo;
@@ -226,7 +238,7 @@ function connectPanel() {
       h("button.key", { disabled: !!connecting, onclick: byAddr }, "CONNECT BY WI-FI")))),
     h("h3", "Or look at a saved sweep"),
     h("p", "Open a Touchstone file (.s1p or .s2p), from DipDesk or any other program, to see it on Antenna Check, Charts, Filter / S21 and Loss / Gain."),
-    h("div.acts", h("button.key", { disabled: !!connecting, onclick: openFile }, "OPEN TOUCHSTONE FILE")));
+    h("div.acts", h("button.key", { disabled: !!connecting, onclick: openFile }, "OPEN TOUCHSTONE FILE"), refBox()));
 }
 
 // ---------------------------------------------------------------- panels
