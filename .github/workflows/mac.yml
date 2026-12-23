@@ -14,6 +14,17 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - run: go test .
+      - run: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go vet .
+
   mac:
     runs-on: macos-15-intel # Apple Silicon runners are often queued for long; this one builds both kinds
     steps:
