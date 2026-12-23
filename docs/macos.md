@@ -80,4 +80,25 @@ Record Mac model/CPU, macOS version, NanoVNA model and firmware for each run.
       existing window. Test custom `-data`, `-out` and `-serve` modes as needed.
 - [ ] Test the signed/notarized ZIP on a clean Mac with normal Gatekeeper enabled.
 
-Until completed, this port is a preview with unverified real-hardware support.
+Until completed, macOS support remains a preview; the measured port and full calibration acceptance checklist are recorded above.
+
+## Compatibility with DipDesk 0.6.0
+
+This macOS port is rebased on upstream 0.6.0. It uses that release's shared
+NanoVNA V2/LiteVNA protocol implementation, including its FIFO checksum handling,
+older-firmware workaround, supported board revisions and LiteVNA battery query.
+The earlier fork-specific V2 backend was dropped during the rebase. Hardware
+validation in this fork remains the NanoVNA V2 hardware revision 2 / firmware
+1.3 connected as `/dev/cu.usbmodemDEMO1`; it completed S11/S21 transfers at
+101, 401 and 801 points and was reconnected after unplugging. LiteVNA and other
+V2 hardware revisions have not been tested on macOS.
+
+The upstream 0.6.0 bridge and calibration features remain in the shared
+application. Their existing platform support is retained. The native macOS
+bundle and local serial implementation do not replace or rework those features.
+
+Validation against the rebased source on Apple Silicon / macOS 27.2.1:
+`go test -race ./...` passed; `go vet ./...` passed; a Darwin/Intel Go binary
+cross-build passed; the universal Cocoa/WebKit bundle build is also checked
+before sharing this proposal. GitHub Actions uses the currently supported
+`macos-26` hosted runner.

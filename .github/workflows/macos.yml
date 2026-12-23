@@ -26,7 +26,8 @@ jobs:
       - name: Build universal app
         run: sh installer/macos/build-app.sh
       - name: Verify both architectures
-        run: lipo -verify_arch arm64 dist/DipDesk.app/Contents/MacOS/DipDesk
+        run: |
+          lipo -verify_arch arm64 dist/DipDesk.app/Contents/MacOS/DipDesk
           lipo -verify_arch x86_64 dist/DipDesk.app/Contents/MacOS/DipDesk
       - uses: actions/upload-artifact@v4
         with:
