@@ -40,6 +40,23 @@ On a small screen, such as a 1280 x 720 handheld, DipDesk uses a tighter layout.
 
 To remove it: `sudo apt remove dipdesk`. Your calibrations stay in `~/.config/DipDesk`.
 
+## Run it on Fedora, openSUSE, RHEL and other RPM systems
+
+The RPM packages hold the same program as the Debian ones. They have not yet been tested on an RPM system.
+
+1. Download the package for your computer. If you're not sure which, type `uname -m` in a terminal.
+
+   | It says | Package |
+   |---|---|
+   | `x86_64` | `dipdesk-x.y.z-1.x86_64.rpm` |
+   | `aarch64` | `dipdesk-x.y.z-1.aarch64.rpm` |
+   | `armv7l` | `dipdesk-x.y.z-1.armv7hl.rpm` |
+
+2. In a terminal, go to the folder it's in and install it. Fedora and RHEL: `sudo dnf install ./dipdesk-x.y.z-1.x86_64.rpm`. openSUSE: `sudo zypper install ./dipdesk-x.y.z-1.x86_64.rpm`
+3. Unplug the NanoVNA if it was plugged in, then plug it back in. Start DipDesk from the menu, or type `dipdesk`.
+
+The package isn't signed, so zypper asks whether to install it anyway. To remove it: `sudo dnf remove dipdesk` or `sudo zypper remove dipdesk`.
+
 ## Screens
 
 | Screen | What it does |
@@ -83,6 +100,10 @@ To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis
 To make the Debian packages, on Linux, run:
 
     sh installer/linux/build-deb.sh
+
+and for the RPM packages (needs `rpmbuild`):
+
+    sh installer/linux/build-rpm.sh
 
 The user guide is built from `docs/guide` with `python3 docs/guide/build.py`.
 

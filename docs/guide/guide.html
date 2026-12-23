@@ -39,8 +39,8 @@
 <figure class="med"><img src="img/connect.png" alt="The connect screen" style="width:4.9in"><figcaption>If the NanoVNA isn't found, DipDesk keeps looking and shows this screen.</figcaption></figure>
 <div class="box"><p><b>No NanoVNA to hand?</b> Press <span class="k">TRY THE DEMO</span>. A simulated NanoVNA lets you try every screen. Demo calibrations and results are kept apart from your real ones, and demo files are marked as simulated. The pictures in this guide use the demo.</p></div>
 
-<h2 id="linux" data-toc="Installing on Linux" data-sub="Debian, Ubuntu and Raspberry Pi OS">Installing on Linux</h2>
-<p class="lead">DipDesk comes as a Debian package. It works on Debian and on systems based on it, such as Ubuntu, Linux Mint and Raspberry Pi OS.</p>
+<h2 id="linux" data-toc="Installing on Linux" data-sub="Debian, Ubuntu, Raspberry Pi OS, Fedora, openSUSE">Installing on Linux</h2>
+<p class="lead">DipDesk comes as a Debian package for Debian and the systems based on it, such as Ubuntu, Linux Mint and Raspberry Pi OS. There is also an RPM package for Fedora, openSUSE, RHEL and the like: see <i>RPM systems</i> on the next page.</p>
 <div class="box"><p><b>Tested on Linux Mint.</b> The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi. If something doesn't work on your computer, please report it.</p></div>
 <h3>1. Choose the right package</h3>
 <p>Open a terminal and type <code>dpkg --print-architecture</code>. Download the file that matches from <a href="https://github.com/myqrplife/DipDesk/releases">github.com/myqrplife/DipDesk/releases</a>.</p>
@@ -54,13 +54,20 @@
 <p>Don't leave out the <code>./</code> before the file name. If apt says the download “is performed unsandboxed”, that is harmless.</p>
 <h3>3. Plug in and start</h3>
 <p>If the NanoVNA was already plugged in, unplug it and plug it back in. Start <b>DipDesk</b> from the menu, or type <code>dipdesk</code>.</p>
-<h3 style="break-before:page">Good to know</h3>
+<h3 style="break-before:page">RPM systems: Fedora, openSUSE, RHEL</h3>
+<p>The RPM package holds the same program, and has not yet been tested on an RPM system. Type <code>uname -m</code> to see which you need.</p>
+<table><thead><tr><th style="width:1in">It says</th><th>Download</th></tr></thead>
+<tr><td>x86_64</td><td>dipdesk-{{version}}-1.x86_64.rpm</td></tr>
+<tr><td>aarch64</td><td>dipdesk-{{version}}-1.aarch64.rpm</td></tr>
+<tr><td>armv7l</td><td>dipdesk-{{version}}-1.armv7hl.rpm</td></tr></table>
+<p>Install it from the folder it's in. Fedora and RHEL: <code>sudo dnf install ./dipdesk-{{version}}-1.x86_64.rpm</code>. openSUSE: <code>sudo zypper install ./dipdesk-{{version}}-1.x86_64.rpm</code>. The package isn't signed, so zypper asks whether to install it anyway. Then unplug the NanoVNA, plug it back in and start DipDesk. Remove it with <code>sudo dnf remove dipdesk</code> or <code>sudo zypper remove dipdesk</code>.</p>
+<h3>Good to know</h3>
 <ul><li><b>The window:</b> DipDesk has its own window if Chromium, Chrome, Edge or Brave is installed. Otherwise it opens in your web browser. After you close that tab, DipDesk stops by itself within a few minutes.</li>
 <li><b>Small screens:</b> on a small screen, such as a 1280 × 720 handheld, DipDesk uses a tighter layout. If the text is too small, hold <kbd>Ctrl</kbd> and press <kbd>+</kbd> to enlarge it. <kbd>Ctrl</kbd> and <kbd>0</kbd> puts it back. One or two steps up still fits.</li>
 <li><b>Permission:</b> whoever is sitting at the computer can use the NanoVNA. If DipDesk says your account is not allowed to, which can happen over a remote connection, type <code>sudo usermod -aG dialout $USER</code> and restart the computer.</li>
 <li><b>Your files:</b> exports go to <code>DipDesk</code> in your Documents folder. Calibrations and settings are in <code>~/.config/DipDesk</code>.</li>
 <li><b>Update:</b> close DipDesk and install the newer package the same way.</li>
-<li><b>Remove:</b> type <code>sudo apt remove dipdesk</code>. Your calibrations and files stay.</li></ul>
+<li><b>Remove:</b> type <code>sudo apt remove dipdesk</code>, or use dnf or zypper on an RPM system. Your calibrations and files stay.</li></ul>
 
 <h2 id="window" data-toc="Finding your way around" data-sub="The window, its status bar and the mouse">Finding your way around</h2>
 <figure><img src="img/check.png" alt="The DipDesk window with numbered parts">{{win}}</figure>
