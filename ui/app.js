@@ -362,7 +362,7 @@ async function loadSaved() { S.savedList = await api("results").catch(() => []);
 
 // ---------------------------------------------------------------- keyboard
 document.addEventListener("keydown", (e) => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $("layer").firstChild || e.ctrlKey || e.altKey || !S) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $("layer").firstChild || e.ctrlKey || e.metaKey || e.altKey || !S) return;
   const k = e.key, go = (f) => { e.preventDefault(); f(); };
   if (k === " " && V.job && e.target.tagName !== "BUTTON") go(togglePause);
   else if ((k === "ArrowLeft" || k === "ArrowRight") && last && V.chart) go(() => moveMarker((k === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1)));

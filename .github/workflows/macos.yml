@@ -1,0 +1,35 @@
+name: macOS
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Test and vet
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+          CGO_CFLAGS: '-mmacosx-version-min=13.0'
+          CGO_LDFLAGS: '-mmacosx-version-min=13.0'
+        run: |
+          go test -race ./...
+          go vet ./...
+      - name: Build universal app
+        run: sh installer/macos/build-app.sh
+      - name: Verify both architectures
+        run: lipo -verify_arch arm64 dist/DipDesk.app/Contents/MacOS/DipDesk
+          lipo -verify_arch x86_64 dist/DipDesk.app/Contents/MacOS/DipDesk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DipDesk-macOS
+          path: dist/DipDesk-*-macOS.zip
+          if-no-files-found: error

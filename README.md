@@ -76,6 +76,33 @@ New in 0.5.0, and **not yet tested on a real SAA-2N or LiteVNA**. They speak a d
 
 New in 0.5.0, and **not yet tested on real hardware**. An ESP32-S3 board with the firmware in [bridge](bridge/README.md) passes the NanoVNA's USB connection through over Wi-Fi or Bluetooth LE. DipDesk's connect screen lists bridges it finds, under *Wireless, through the DipDesk Bridge*. See [bridge/README.md](bridge/README.md) for the boards, flashing and setup.
 
+## Run it on macOS (preview)
+
+DipDesk now runs in a native Cocoa window with the existing interface rendered
+by WebKit. The universal app supports Apple Silicon and Intel on macOS 13 or
+later. The macOS port was tested with a NanoVNA V2 (hardware 2, firmware 1.3),
+including real S11 and S21 sweeps with 101, 401 and 801 points.
+
+1. Unzip `DipDesk-x.y.z-macOS.zip` and drag **DipDesk.app** to Applications.
+2. Open DipDesk and connect the NanoVNA over USB. Select its `/dev/cu.*` port
+   if automatic connection is not enabled.
+3. Calibrate in DipDesk before using readings. The V2 USB protocol does not
+   provide the calibration stored on the instrument screen.
+
+The V2 may appear as `/dev/cu.usbmodem*` and identify as `CDC_ACM Demo` in
+macOS. That is the USB device descriptor; it does not mean readings are
+simulated. Battery percentage is unavailable over the V2 protocol. Calibrated
+RF accuracy still needs acceptance testing. See the [macOS implementation and
+validation notes](docs/macos.md).
+
+Settings and calibrations are in `~/Library/Application Support/DipDesk`;
+exports are in `~/Documents/DipDesk`. Cmd+C/V/A work in text fields; use the
+View menu to zoom, Cmd+W to close and Cmd+Q to quit. The interface's **TRY THE
+DEMO** mode works without a NanoVNA.
+
+Development builds are ad-hoc signed and not Apple-notarized. Public Gatekeeper
+distribution requires Developer ID signing and Apple notarization.
+
 ## Screens
 
 | Screen | What it does |
@@ -117,6 +144,21 @@ Install Go 1.22 or later, then run in this folder:
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
     makensis -DVERSION=0.6.0 installer/dipdesk.nsi
+
+To build the macOS universal bundle, on macOS with Xcode Command Line Tools
+and Go 1.25 or later, run:
+
+    sh installer/macos/build-app.sh
+
+This produces `dist/DipDesk.app` and `dist/DipDesk-0.6.0-macOS.zip`.
+Set `ARCHS=arm64` or `ARCHS=amd64` to build one architecture. Developer ID
+signing and notarization use local keychain credentials:
+
+    CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+      NOTARY_PROFILE="your-keychain-profile" sh installer/macos/build-app.sh
+
+Leave both variables unset for an ad-hoc signed local build. See the
+[macOS implementation and validation notes](docs/macos.md).
 
 To make the Debian packages, on Linux, run:
 
