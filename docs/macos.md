@@ -99,6 +99,8 @@ bundle and local serial implementation do not replace or rework those features.
 
 Validation against the rebased source on Apple Silicon / macOS 27.2.1:
 `go test -race ./...` passed; `go vet ./...` passed; a Darwin/Intel Go binary
-cross-build passed; the universal Cocoa/WebKit bundle build is also checked
-before sharing this proposal. GitHub Actions uses the currently supported
-`macos-26` hosted runner.
+cross-build passed; and the universal Cocoa/WebKit bundle build completed. The
+physical-device validation above covers V2 USB communication and sweep transfer;
+it does not replace the full release checklist. GitHub Actions uses the
+`macos-26` hosted runner to repeat the automated checks and upload a build
+artifact.

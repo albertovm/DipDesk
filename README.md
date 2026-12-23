@@ -2,7 +2,7 @@
 
 A Windows, Linux and macOS app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, and should work with the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA as they come, so there is nothing to flash.
 
-**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. **The SAA-2N and LiteVNA have not been tested:** support for the NanoVNA V2 family is new in 0.5.0 and so far tested only against a simulated V2. See [NanoVNA V2, SAA-2N and LiteVNA](#nanovna-v2-saa-2n-and-litevna) for what to expect. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
+**Status: early version.** DipDesk has been tested on a real NanoVNA-H4 running stock NanoVNA-D firmware. The V2 protocol has also been tested on a NanoVNA V2 hardware revision 2 with firmware 1.3, including on macOS; other V2 revisions and the SAA-2N and LiteVNA have not been tested on real hardware. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi. macOS is currently a preview; see [macOS implementation and validation](docs/macos.md).
 
 ![Antenna Check, with the SSB part of 20 m shaded (demo data)](docs/antenna-check.png)
 
@@ -83,7 +83,7 @@ by WebKit. The universal app supports Apple Silicon and Intel on macOS 13 or
 later. The macOS port was tested with a NanoVNA V2 (hardware 2, firmware 1.3),
 including real S11 and S21 sweeps with 101, 401 and 801 points.
 
-1. Unzip `DipDesk-x.y.z-macOS.zip` and drag **DipDesk.app** to Applications.
+1. Unzip `DipDesk-x.y.z-macOS.zip` and drag **DipDesk.app** to Applications (or `~/Applications` for your account only).
 2. Open DipDesk and connect the NanoVNA over USB. Select its `/dev/cu.*` port
    if automatic connection is not enabled.
 3. Calibrate in DipDesk before using readings. The V2 USB protocol does not
@@ -100,8 +100,9 @@ exports are in `~/Documents/DipDesk`. Cmd+C/V/A work in text fields; use the
 View menu to zoom, Cmd+W to close and Cmd+Q to quit. The interface's **TRY THE
 DEMO** mode works without a NanoVNA.
 
-Development builds are ad-hoc signed and not Apple-notarized. Public Gatekeeper
-distribution requires Developer ID signing and Apple notarization.
+Development builds are ad-hoc signed and not Apple-notarized. macOS may ask you
+to confirm the first launch in Privacy & Security. Public Gatekeeper distribution
+requires Developer ID signing and Apple notarization.
 
 ## Screens
 
