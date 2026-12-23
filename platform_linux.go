@@ -35,7 +35,7 @@ func listPorts() []PortInfo {
 	for _, pat := range []string{"ttyACM*", "ttyUSB*"} {
 		found, _ := filepath.Glob(filepath.Join(sysTTY, pat))
 		for _, f := range found {
-			out = append(out, PortInfo{"/dev/" + filepath.Base(f), usbID(f) == "0483:5740"})
+			out = append(out, PortInfo{"/dev/" + filepath.Base(f), isNanoID(usbID(f))})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

@@ -110,9 +110,10 @@ func TestLinuxPorts(t *testing.T) {
 	add("ttyACM0", "1-2", "2341", "0043")
 	add("ttyACM10", "1-3", "0483", "5740")
 	add("ttyACM2", "1-4", "0483", "5740")
-	add("ttyS0", "1-5", "0000", "0000") // a built-in port: not offered
+	add("ttyACM3", "1-6", "04b4", "0008") // a NanoVNA V2
+	add("ttyS0", "1-5", "0000", "0000")   // a built-in port: not offered
 	got := fmt.Sprint(listPorts())
-	if want := "[{/dev/ttyACM2 true} {/dev/ttyACM10 true} {/dev/ttyACM0 false} {/dev/ttyUSB0 false}]"; got != want {
+	if want := "[{/dev/ttyACM2 true} {/dev/ttyACM3 true} {/dev/ttyACM10 true} {/dev/ttyACM0 false} {/dev/ttyUSB0 false}]"; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }

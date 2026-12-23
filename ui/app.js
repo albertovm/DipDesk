@@ -78,25 +78,29 @@ async function progressLoop() {
 }
 
 // ---------------------------------------------------------------- connection
-async function connect(port) {
-  connecting = port; connErr = ""; drawAll();
-  try { await api("connect", { port }); userOff = false; paused = false; }
-  catch (e) { connErr = e.message; triedPort = port; }
+async function connect(port, auto) {
+  const was = connErr; connecting = port; connErr = ""; drawAll();
+  try { await api("connect", { port }); userOff = false; paused = false; if (/^(wifi|ble):/.test(port)) try { localStorage.lastBridge = port; } catch {} }
+  catch (e) { connErr = auto && was ? was : e.message; triedPort = port; } // a failed try by itself keeps the reason it was lost
   connecting = ""; await refresh(); await loadSaved(); show(vName, true);
 }
 async function disconnect() { userOff = true; S.connected = false; ctl?.abort(); await api("disconnect", {}); await refresh(); await loadSaved(); show(vName, true); }
-function lost() { if (!connErr) connErr = "The NanoVNA was unplugged or switched off."; triedPort = ""; show(vName, true); }
+function lost() { if (!connErr) connErr = /^Bridge|by (Wi-Fi|Bluetooth)/.test(S.device?.port || lastPortLabel) ? "Lost the wireless link: the bridge went out of range or was switched off, or the NanoVNA was unplugged from it." : "The NanoVNA was unplugged or switched off."; triedPort = ""; show(vName, true); }
+function lastBridge() { try { return localStorage.lastBridge || ""; } catch { return ""; } }
+let lastPortLabel = "";
+const portLabel = (name) => (S.ports || []).find((p) => p.name === name)?.label || (name.startsWith("wifi:") ? "the bridge at " + name.slice(5) : name.startsWith("ble:") ? "the bridge by Bluetooth" : name);
 
 async function watch() {
   for (;;) {
     try {
       if (S && !S.connected && !connecting) {
-        const p = await api("ports"), was = JSON.stringify(S.ports);
-        S.ports = p;
-        const h4 = p.find((x) => x.h4);
+        const r = await api("ports"), p = r.ports, was = JSON.stringify([S.ports, S.ble]);
+        S.ports = p; S.ble = r.ble;
+        // by itself: a NanoVNA on USB, or the bridge used last time
+        const h4 = p.find((x) => x.h4 && !x.bridge) || p.find((x) => x.h4 && x.name === lastBridge());
         if (!h4) triedPort = "";
-        if (h4 && set().autoConnect && !userOff && triedPort !== h4.name) await connect(h4.name);
-        else if (was !== JSON.stringify(p) && $("ports")) drawAll();
+        if (h4 && set().autoConnect && !userOff && triedPort !== h4.name) await connect(h4.name, true);
+        else if (was !== JSON.stringify([p, r.ble]) && $("ports") && document.activeElement?.id !== "bridgeaddr") drawAll();
       } else if (S?.connected && !connecting) {
         await refresh(); if (!S.connected) lost(); else { drawStatus(); drawSide(); }
       }
@@ -131,8 +135,8 @@ function drawSide() {
   swap($("side"), [
     h("div.brand", h("img", { src: "icon.svg", alt: "" }), "DIPDESK"),
     h("nav", MENU.map(([k, t]) => { const v = info[k], a = Array.isArray(v); return h("button", { onclick: () => show(k), "aria-current": k === vName ? "page" : undefined }, t, h("small", { className: a ? v[1] : "" }, a ? v[0] : v)); })),
-    h("div.dev", S.connected ? [h("b", S.demo ? "Demo NanoVNA" : "NanoVNA"), S.demo ? "Simulated readings" : `${d.port} · firmware ${d.version}`, h("button.key", { onclick: disconnect }, S.demo ? "LEAVE DEMO" : "DISCONNECT")]
-      : [h("b", connecting ? "Connecting…" : "Not connected"), connecting || "Plug in the NanoVNA by USB"])]);
+    h("div.dev", S.connected ? [h("b", S.demo ? "Demo NanoVNA" : /V2/.test(d.board || "") ? d.board : "NanoVNA"), S.demo ? "Simulated readings" : `${(lastPortLabel = d.port)} · firmware ${d.version}`, h("button.key", { onclick: disconnect }, S.demo ? "LEAVE DEMO" : "DISCONNECT")]
+      : [h("b", connecting ? "Connecting…" : "Not connected"), connecting ? portLabel(connecting) : "Plug in the NanoVNA by USB, or use the DipDesk Bridge"])]);
   $("side").scrollTop = y;
 }
 
@@ -171,13 +175,22 @@ function show(name, keep) {
 }
 
 function connectPanel() {
-  const ports = S.ports || [];
-  return h("div.connect", { id: "ports" }, h("h2", connecting ? `Connecting to ${connecting}…` : "Connect the NanoVNA"),
+  const all = S.ports || [], usb = all.filter((p) => !p.bridge), air = all.filter((p) => p.bridge);
+  const addr = () => $("bridgeaddr")?.value.trim();
+  const byAddr = () => addr() && connect("wifi:" + addr());
+  return h("div.connect", { id: "ports" }, h("h2", connecting ? `Connecting to ${portLabel(connecting)}…` : "Connect the NanoVNA"),
     connErr && h("div.box", connErr),
-    h("ol", h("li", "Switch the NanoVNA on."), h("li", "Plug it into this PC with a USB data cable. Some cables only charge."), h("li", "Close NanoVNA Saver if it is running: only one program can use the NanoVNA at a time.")),
-    h("p", ports.length ? "" : "No USB serial port found yet. Still looking…"),
-    h("div.acts", ports.map((p) => h("button.key", { className: "key" + (p.h4 ? " main" : ""), disabled: !!connecting, onclick: () => connect(p.name) }, p.h4 ? `CONNECT NANOVNA ON ${p.name}` : p.name)),
-      h("button.key", { disabled: !!connecting, onclick: () => connect("demo") }, "TRY THE DEMO")));
+    h("div.cols", h("div", h("h3", "By USB"),
+    h("ol", h("li", "Switch the NanoVNA on."), h("li", "Plug it into this computer with a USB data cable. Some cables only charge."), h("li", "Close NanoVNA Saver if it is running: only one program can use the NanoVNA at a time.")),
+    h("p", usb.length ? "" : "No USB serial port found yet. Still looking…"),
+    h("div.acts", usb.map((p) => h("button.key", { className: "key" + (p.h4 ? " main" : ""), disabled: !!connecting, onclick: () => connect(p.name) }, p.h4 ? `CONNECT NANOVNA ON ${p.name}` : p.name)),
+      h("button.key", { disabled: !!connecting, onclick: () => connect("demo") }, "TRY THE DEMO"))),
+    h("div", h("h3", "Wireless, through the DipDesk Bridge"),
+    h("p", air.length ? "" : "No bridge found yet. Switch it on, and join this computer to the bridge's own Wi-Fi or the home network it's on." + (S.ble === "off" ? " Bluetooth isn't available on this computer." : "")),
+    air.length > 0 && h("div.acts.bridges", air.map((p) => h("button.key", { className: "key" + (p.h4 ? " main" : ""), disabled: !!connecting || !p.h4, title: p.name.startsWith("ble:") ? p.name.slice(4) : p.name.slice(5), onclick: () => connect(p.name) },
+      p.h4 ? "CONNECT: " + p.label : p.label + (p.busy ? " (in use)" : " (no NanoVNA plugged in)")))),
+    h("div.addr", h("input", { id: "bridgeaddr", placeholder: "Address, e.g. 192.168.4.1", "aria-label": "Bridge address", onkeydown: (e) => { if (e.key === "Enter") byAddr(); } }),
+      h("button.key", { disabled: !!connecting, onclick: byAddr }, "CONNECT BY WI-FI")))));
 }
 
 // ---------------------------------------------------------------- panels

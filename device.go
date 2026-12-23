@@ -51,6 +51,7 @@ type Device struct {
 	batteryAt time.Time
 	buf       []byte
 	dead      error
+	v2        v2State // a NanoVNA V2, which speaks in registers (device_v2.go)
 }
 
 var errNoReply = errors.New("the NanoVNA did not answer")
@@ -64,7 +65,7 @@ func (d *Device) fill() (int, error) {
 		d.buf = append(d.buf, tmp[:n]...)
 	}
 	if err != nil {
-		return n, d.fail(fmt.Errorf("lost the USB link: %w", err))
+		return n, d.fail(fmt.Errorf("lost the link to the NanoVNA: %w", err))
 	}
 	return n, nil
 }
@@ -91,13 +92,16 @@ func atPrompt(b []byte) bool { return bytes.HasSuffix(b, []byte(prompt)) }
 func (d *Device) send(line string) error {
 	d.buf = d.buf[:0]
 	if _, err := d.port.Write([]byte(line + "\r")); err != nil {
-		return d.fail(fmt.Errorf("lost the USB link: %w", err))
+		return d.fail(fmt.Errorf("lost the link to the NanoVNA: %w", err))
 	}
 	return nil
 }
 
 // resync gets back to a clean prompt after a half-read reply.
 func (d *Device) resync() error {
+	if d.v2.on {
+		return d.v2Reset()
+	}
 	for try := 0; try < 3; try++ {
 		for { // drain
 			d.buf = d.buf[:0]
@@ -140,7 +144,28 @@ var reVer = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
 
 func openDevice(p Port, name string) (*Device, error) {
 	d := &Device{port: p, PortName: name, MaxPoints: 101, battery: -1}
+	if v2, err := d.isV2(); err != nil {
+		p.Close()
+		return nil, err
+	} else if v2 {
+		if err := d.openV2(); err != nil {
+			p.Close()
+			if d.dead != nil {
+				return nil, d.dead
+			}
+			return nil, fmt.Errorf("the NanoVNA V2 on %s didn't answer properly: %v", name, err)
+		}
+		d.readBatteryV2()
+		return d, nil
+	}
 	if err := d.resync(); err != nil {
+		// A V2 caught halfway through a command: clear it and ask again
+		if d.dead == nil && d.v2Reset() == nil {
+			if err := d.openV2(); err == nil {
+				d.readBatteryV2()
+				return d, nil
+			}
+		}
 		p.Close()
 		if d.dead != nil {
 			return nil, d.dead
@@ -187,6 +212,10 @@ func openDevice(p Port, name string) (*Device, error) {
 }
 
 func (d *Device) readBattery() {
+	if d.v2.on {
+		d.readBatteryV2()
+		return
+	}
 	d.batteryAt = time.Now()
 	r, err := d.command("vbat", 2*time.Second)
 	if err != nil {
@@ -215,7 +244,10 @@ func (d *Device) Battery() int {
 func (d *Device) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.dead == nil {
+	if d.dead == nil && d.v2.on {
+		d.closeV2()
+		d.dead = errors.New("closed")
+	} else if d.dead == nil {
 		if d.calIsOff {
 			d.command("cal on", time.Second)
 		}
@@ -230,6 +262,9 @@ func (d *Device) Close() {
 
 // scanOnce measures up to MaxPoints points.
 func (d *Device) scanOnce(f0, f1 int64, n int, raw, want21 bool) (s11, s21 []complex128, err error) {
+	if d.v2.on {
+		return d.scanV2(f0, f1, n, want21)
+	}
 	mask := maskS11
 	if want21 {
 		mask |= maskS21

@@ -1,6 +1,8 @@
-# NanoVNA: let the person at this computer use it without joining a group, and
+# NanoVNA (0483:5740) and NanoVNA V2 / SAA-2N (04b4:0008): let the person at this computer use it without joining a group, and
 # keep ModemManager from taking it for a modem and talking to it.
 ACTION=="remove", GOTO="dipdesk_end"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0483", ATTR{idProduct}=="5740", ENV{ID_MM_DEVICE_IGNORE}="1"
 SUBSYSTEM=="tty", KERNEL=="ttyACM*", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", ENV{ID_MM_PORT_IGNORE}="1", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="0008", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", KERNEL=="ttyACM*", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="0008", ENV{ID_MM_PORT_IGNORE}="1", TAG+="uaccess"
 LABEL="dipdesk_end"

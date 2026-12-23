@@ -1,3 +1,7 @@
 /dist/
 *.exe
 /DipDesk-*.zip
+/dipdesk
+/bridge/build*/
+/bridge/sdkconfig
+/bridge/sdkconfig.old

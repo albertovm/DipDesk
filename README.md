@@ -1,14 +1,14 @@
-# DipDesk 0.4.0
+# DipDesk 0.5.0
 
-A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
+A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, and should work with the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA as they come, so there is nothing to flash.
 
-**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
+**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. **The SAA-2N and LiteVNA have not been tested:** support for the NanoVNA V2 family is new in 0.5.0 and so far tested only against a simulated V2. See [NanoVNA V2, SAA-2N and LiteVNA](#nanovna-v2-saa-2n-and-litevna) for what to expect. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
 
 ![Antenna Check, with the SSB part of 20 m shaded (demo data)](docs/antenna-check.png)
 
 ![Multi-band Scan as a single sweep (demo data)](docs/single-sweep.png)
 
-**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 30 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
+**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 31 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
 
 ## Run it on Windows
 
@@ -57,6 +57,25 @@ The RPM packages hold the same program as the Debian ones. They have not yet bee
 
 The package isn't signed, so zypper asks whether to install it anyway. To remove it: `sudo dnf remove dipdesk` or `sudo zypper remove dipdesk`.
 
+## NanoVNA V2, SAA-2N and LiteVNA
+
+New in 0.5.0, and **not yet tested on a real SAA-2N or LiteVNA**. They speak a different USB protocol from the H4, which DipDesk now handles too.
+
+- DipDesk finds them by their USB ID (04b4:0008) and lists them as NANOVNA. On Windows 10 and 11 no driver is needed; on Windows 7 or 8, install the driver from the seller.
+- While DipDesk uses a V2, its screen shows USB MODE. Its own screen comes back when you choose DISCONNECT.
+- DipDesk measures up to 1500 MHz on them, as on the H4, though they go higher.
+- DipDesk uses its own calibration. The calibration done on the V2's screen isn't used.
+
+**LiteVNA limitations.** The LiteVNA uses the V2's protocol with additions, so DipDesk should find it and read from it, but:
+
+- **It may measure the wrong frequencies.** The LiteVNA forgets its sweep settings when it goes idle, and DipDesk sends them only when they change. If a LiteVNA went idle while DipDesk was connected, it could sweep its own range with no error shown. Readings that look wrong, or don't change when the band does, are the sign: disconnect and connect again.
+- It's named "NanoVNA V2_2" in the side panel rather than LiteVNA.
+- DipDesk stops at 1500 MHz, though the LiteVNA goes to 6.3 GHz.
+
+## Wireless: the DipDesk Bridge
+
+New in 0.5.0, and **not yet tested on real hardware**. An ESP32-S3 board with the firmware in [bridge](bridge/README.md) passes the NanoVNA's USB connection through over Wi-Fi or Bluetooth LE. DipDesk's connect screen lists bridges it finds, under *Wireless, through the DipDesk Bridge*. See [bridge/README.md](bridge/README.md) for the boards, flashing and setup.
+
 ## Screens
 
 | Screen | What it does |
@@ -95,7 +114,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.4.0 installer/dipdesk.nsi
+    makensis -DVERSION=0.5.0 installer/dipdesk.nsi
 
 To make the Debian packages, on Linux, run:
 
@@ -107,10 +126,10 @@ and for the RPM packages (needs `rpmbuild`):
 
 The user guide is built from `docs/guide` with `python3 docs/guide/build.py`.
 
-Everything the app itself needs is in the folder. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as a NanoVNA on standard input and output.
+Everything the app itself needs is in the folder, including the Bluetooth libraries in `third_party`. `DipDesk.exe -serve` starts it without a window; `-simulate` makes it act as a NanoVNA on standard input and output.
 
 ## Credits and license
 
-The measurement methods, band plans, wording and look come from [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) by Dude Tested and Friends, built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) by DiSlord and the original NanoVNA by edy555. The USB approach was checked against [NanoVNA-Saver](https://github.com/NanoVNA-Saver/nanovna-saver). DipDesk is an independent project, not made or endorsed by any of them.
+The measurement methods, band plans, wording and look come from [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) by Dude Tested and Friends, built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) by DiSlord and the original NanoVNA by edy555. The USB approach was checked against [NanoVNA-Saver](https://github.com/NanoVNA-Saver/nanovna-saver), and the V2's against the [NanoVNA V2 firmware](https://github.com/nanovna/NanoVNA-V2-firmware). DipDesk is an independent project, not made or endorsed by any of them.
 
 GNU GPL v3 or later, with no warranty: see `LICENSE`. If you share the program, share its source too. Parts with their own licenses: go-webview2 and go-winloader (MIT and ISC style, in `third_party`), golang.org/x/sys (BSD), Atkinson Hyperlegible Next (SIL OFL, in `ui/fonts`).

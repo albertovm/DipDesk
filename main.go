@@ -22,7 +22,12 @@ func main() {
 	data := flag.String("data", "", "folder for settings and calibrations")
 	out := flag.String("out", "", "folder for exported files")
 	simulate := flag.Bool("simulate", false, "act as a NanoVNA on standard input and output (for testing)")
+	fake := flag.String("fakebridge", "", "act as a DipDesk Bridge with a simulated NanoVNA: wifi, wifi-v2 (a NanoVNA V2) or wifi-empty (for testing)")
 	flag.Parse()
+	if *fake != "" {
+		runFakeBridge(*fake != "wifi-empty", *fake == "wifi-v2")
+		return
+	}
 	if *simulate {
 		simulateIO()
 		return

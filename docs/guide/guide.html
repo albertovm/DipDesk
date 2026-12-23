@@ -17,7 +17,7 @@
 <li><b>Nearby transmitters:</b> strong signals on a nearby antenna can upset the readings, and very strong ones can do damage.</li></ul>
 <h3>What you need</h3>
 <table><thead><tr><th style="width:1.9in">Item</th><th>Notes</th></tr></thead>
-<tr><td>NanoVNA</td><td>With the stock NanoVNA-D firmware. There is nothing to flash. Tested on a NanoVNA-H4. Other NanoVNA models have not been tested.</td></tr>
+<tr><td>NanoVNA</td><td>With the stock NanoVNA-D firmware. There is nothing to flash. Tested on a NanoVNA-H4. Other models have not been tested. Support for the NanoVNA V2 family (S-A-A-2, SAA-2N, V2 Plus) and the LiteVNA is new and <b>not yet tested</b> on those devices; see <i>NanoVNA V2 and LiteVNA</i> under When something isn't right.</td></tr>
 <tr><td>A computer</td><td>A PC with 64-bit Windows 10 or 11, or a PC or Raspberry Pi with Debian, Ubuntu, Raspberry Pi OS or another system based on Debian.</td></tr>
 <tr><td>A USB data cable</td><td>Some USB cables only charge and carry no data.</td></tr>
 <tr><td>OPEN, SHORT and LOAD</td><td>The small calibration parts that come with the NanoVNA.</td></tr>
@@ -254,6 +254,8 @@
 <tr><td>“In use by another program”</td><td>Close NanoVNA Saver, or anything else that uses the NanoVNA, and try again.</td></tr>
 <tr><td>“Unplugged or switched off”</td><td>The USB link dropped. Check the cable and the battery. DipDesk reconnects when the NanoVNA comes back, if <i>Connect by itself</i> is on.</td></tr>
 <tr><td>Several ports are listed</td><td>Choose the one marked NANOVNA. To find which it is, unplug the NanoVNA and see which one disappears.</td></tr>
+<tr><td>A NanoVNA V2, SAA-2N or LiteVNA (not yet tested)</td><td>DipDesk lists it as NANOVNA. On Windows 7 or 8 it needs the seller's driver. DipDesk measures up to 1500 MHz on it and uses its own calibration, not the one done on the device's screen. <b>LiteVNA:</b> it forgets its sweep settings when it goes idle, so it may measure the wrong frequencies with no error shown. If readings look wrong or don't change with the band, disconnect and connect again. It's named NanoVNA V2_2 in the side panel.</td></tr>
+<tr><td>A NanoVNA V2 shows USB MODE</td><td>That's normal while DipDesk uses it. Its own screen comes back when you choose DISCONNECT. If DipDesk closed without disconnecting, switch the V2 off and on.</td></tr>
 <tr><td>“That reads like a SHORT” (or OPEN, or LOAD)</td><td>The wrong calibration part is attached, or it's loose. Attach the one shown and press MEASURE AGAIN. <span class="k">IGNORE</span> carries on anyway, so use it only if you're certain.</td></tr>
 <tr><td>The LOAD doesn't read close to 1.00</td><td>Clean and tighten the connectors, then calibrate again.</td></tr>
 <tr><td>SWR is HIGH on every band</td><td>Look for a break: a loose connector, the wrong coax, or an antenna switch in the wrong position. Cable Check can find a short or a break in the coax.</td></tr>

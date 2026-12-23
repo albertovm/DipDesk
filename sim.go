@@ -31,6 +31,7 @@ type Sim struct {
 	noise    float64
 	rng      *rand.Rand
 	log      []string
+	v2       *simV2 // acting as a NanoVNA V2 instead
 }
 
 func newSim(slow bool) *Sim {
@@ -101,6 +102,10 @@ func (s *Sim) Write(p []byte) (int, error) {
 	defer s.mu.Unlock()
 	if s.closed {
 		return 0, fmt.Errorf("port closed")
+	}
+	if s.v2 != nil {
+		s.v2Input(p)
+		return len(p), nil
 	}
 	for _, c := range p {
 		switch {

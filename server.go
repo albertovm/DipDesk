@@ -27,7 +27,7 @@ import (
 
 const (
 	appName    = "DipDesk"
-	appVersion = "0.4.0"
+	appVersion = "0.5.0"
 )
 
 //go:embed ui
@@ -191,7 +191,7 @@ func (a *App) handler() http.Handler {
 	}
 	api("ticket", func(*http.Request) (any, error) { return a.ticket(), nil })
 	api("state", a.apiState)
-	api("ports", func(*http.Request) (any, error) { return listPorts(), nil })
+	api("ports", func(*http.Request) (any, error) { return allPorts(), nil })
 	api("connect", a.apiConnect)
 	api("disconnect", func(*http.Request) (any, error) { a.disconnect(); return nil, nil })
 	api("settings", a.apiSettings)
@@ -331,11 +331,22 @@ func (a *App) apiConnect(r *http.Request) (any, error) {
 	if q.Port == "demo" {
 		sim = newSim(true)
 		p, name = sim, "Demo"
+	} else if q.Port == "demo-v2" { // for testing: a simulated NanoVNA V2
+		sim = newSimV2(true)
+		p, name = sim, "Demo"
+	} else if isWireless(q.Port) {
+		if p, err = openWireless(q.Port); err != nil {
+			return nil, err
+		}
+		name = wirelessLabel(q.Port)
 	} else if p, err = openSerial(q.Port); err != nil {
 		return nil, err
 	}
 	dev, err := openDevice(p, name)
 	if err != nil {
+		if isWireless(q.Port) {
+			err = hungUp(err)
+		}
 		return nil, err
 	}
 	a.mu.Lock()

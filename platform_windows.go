@@ -53,26 +53,28 @@ func listPorts() []PortInfo {
 	return out
 }
 
-// nanoPorts finds every COM number Windows ever gave a USB 0483:5740 device,
-// the ID the NanoVNA-H and H4 use.
+// nanoPorts finds every COM number Windows ever gave a NanoVNA: USB 0483:5740
+// (NanoVNA-H, H4 and most others) or 04b4:0008 (NanoVNA V2, SAA-2N).
 func nanoPorts() map[string]bool {
 	m := map[string]bool{}
-	const base = `SYSTEM\CurrentControlSet\Enum\USB\VID_0483&PID_5740`
-	k, err := registry.OpenKey(registry.LOCAL_MACHINE, base, registry.ENUMERATE_SUB_KEYS)
-	if err != nil {
-		return m
-	}
-	defer k.Close()
-	subs, _ := k.ReadSubKeyNames(0)
-	for _, s := range subs {
-		p, err := registry.OpenKey(registry.LOCAL_MACHINE, base+`\`+s+`\Device Parameters`, registry.QUERY_VALUE)
+	for _, base := range []string{`VID_0483&PID_5740`, `VID_04B4&PID_0008`, `VID_04B4&PID_0008&MI_00`} {
+		base = `SYSTEM\CurrentControlSet\Enum\USB\` + base
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, base, registry.ENUMERATE_SUB_KEYS)
 		if err != nil {
 			continue
 		}
-		if v, _, err := p.GetStringValue("PortName"); err == nil {
-			m[v] = true
+		subs, _ := k.ReadSubKeyNames(0)
+		k.Close()
+		for _, s := range subs {
+			p, err := registry.OpenKey(registry.LOCAL_MACHINE, base+`\`+s+`\Device Parameters`, registry.QUERY_VALUE)
+			if err != nil {
+				continue
+			}
+			if v, _, err := p.GetStringValue("PortName"); err == nil {
+				m[v] = true
+			}
+			p.Close()
 		}
-		p.Close()
 	}
 	return m
 }
