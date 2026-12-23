@@ -43,6 +43,8 @@ type Device struct {
 	Board     string
 	MaxPoints int
 	DevCal    bool // the H4 has a calibration of its own switched on
+	v2        bool // NanoVNA V2 register/FIFO protocol
+	v2MaxHz   float64
 	binary    bool
 	rawMask   bool // firmware can skip its calibration per scan
 	calIsOff  bool
@@ -98,6 +100,9 @@ func (d *Device) send(line string) error {
 
 // resync gets back to a clean prompt after a half-read reply.
 func (d *Device) resync() error {
+	if d.v2 {
+		return d.resyncV2()
+	}
 	for try := 0; try < 3; try++ {
 		for { // drain
 			d.buf = d.buf[:0]
@@ -112,7 +117,8 @@ func (d *Device) resync() error {
 		if err := d.send(""); err != nil {
 			return err
 		}
-		if d.need(1500*time.Millisecond, atPrompt) == nil {
+		if d.need(1500*time.Millisecond, func(b []byte) bool { return atPrompt(b) || bytes.Equal(b, []byte("2")) }) == nil {
+			d.v2 = bytes.Equal(d.buf, []byte("2"))
 			return nil
 		} else if d.dead != nil {
 			return d.dead
@@ -146,6 +152,13 @@ func openDevice(p Port, name string) (*Device, error) {
 			return nil, d.dead
 		}
 		return nil, fmt.Errorf("nothing that speaks like a NanoVNA answered on %s", name)
+	}
+	if d.v2 {
+		if err := d.initV2(); err != nil {
+			p.Close()
+			return nil, err
+		}
+		return d, nil
 	}
 	const t = 3 * time.Second
 	d.Version, _ = d.command("version", t)
@@ -202,7 +215,7 @@ func (d *Device) readBattery() {
 // Battery returns percent or -1. It only asks the H4 when that won't delay a sweep.
 func (d *Device) Battery() int {
 	if d.mu.TryLock() {
-		if d.dead == nil && time.Since(d.batteryAt) > 30*time.Second {
+		if !d.v2 && d.dead == nil && time.Since(d.batteryAt) > 30*time.Second {
 			d.readBattery()
 		}
 		defer d.mu.Unlock()
@@ -215,6 +228,15 @@ func (d *Device) Battery() int {
 func (d *Device) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.v2 {
+		if d.dead == nil {
+			_ = d.resyncV2()
+			_ = d.v2Write(v2Register(0x26, 2, 1))
+		}
+		d.dead = errors.New("closed")
+		d.port.Close()
+		return
+	}
 	if d.dead == nil {
 		if d.calIsOff {
 			d.command("cal on", time.Second)
@@ -229,7 +251,10 @@ func (d *Device) Close() {
 }
 
 // scanOnce measures up to MaxPoints points.
-func (d *Device) scanOnce(f0, f1 int64, n int, raw, want21 bool) (s11, s21 []complex128, err error) {
+func (d *Device) scanOnce(ctx context.Context, f0, f1 int64, n int, raw, want21 bool) (s11, s21 []complex128, err error) {
+	if d.v2 {
+		return d.scanV2(ctx, f0, f1, n, want21)
+	}
 	mask := maskS11
 	if want21 {
 		mask |= maskS21
@@ -356,10 +381,10 @@ func (d *Device) Scan(ctx context.Context, f0, f1 float64, n, avg int, raw, want
 				return nil, nil, err
 			}
 			var r11, r21 []complex128
-			r11, r21, err = d.scanOnce(ca, cb, b-a, raw, want21)
-			if err != nil && d.dead == nil { // a garbled reply: clean up and try once more
+			r11, r21, err = d.scanOnce(ctx, ca, cb, b-a, raw, want21)
+			if err != nil && d.dead == nil && ctx.Err() == nil { // a garbled reply: clean up and try once more
 				if err = d.resync(); err == nil {
-					r11, r21, err = d.scanOnce(ca, cb, b-a, raw, want21)
+					r11, r21, err = d.scanOnce(ctx, ca, cb, b-a, raw, want21)
 				}
 			}
 			if err != nil {

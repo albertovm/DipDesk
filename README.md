@@ -1,8 +1,8 @@
 # DipDesk 0.3.2
 
-A Windows, Linux and macOS app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
+A Windows, Linux and macOS app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware and also supports the NanoVNA V2 binary USB protocol, so there is nothing to flash.
 
-**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
+**Status: early version, tested on a real NanoVNA-H4** running stock NanoVNA-D firmware. The macOS preview also connects to a NanoVNA V2 hardware revision 2 running firmware 1.3; full calibrated measurement acceptance is still pending. Other NanoVNA models have not been tested. If a reading matters, check it against the NanoVNA's own screen. The Linux version has been tested on an AMD64 laptop running Linux Mint. It has not yet been confirmed on a Raspberry Pi.
 
 ![Antenna Check, with the SSB part of 20 m shaded (demo data)](docs/antenna-check.png)
 
@@ -53,9 +53,15 @@ browser installed on the user's Mac.
    Calibration and measurement follow the same steps as on Windows and Linux.
 
 **Preview status:** automated tests include a macOS pseudo-terminal binary
-round trip and read timeout. A real NanoVNA still needs to pass the
-[macOS acceptance checklist](docs/macos.md) before hardware support is confirmed.
+round trip and read timeout. A real NanoVNA V2 has passed connection and S11/S21 transfer checks, but the
+[macOS acceptance checklist](docs/macos.md) is still required before a stable release.
 **TRY THE DEMO** works without a device.
+
+NanoVNA V2 devices may appear as `/dev/cu.usbmodemDEMO1` and identify as
+"CDC_ACM Demo" in macOS. That is the device's USB name, not DipDesk's demo mode.
+V2 USB measurements require calibration in DipDesk: the device's screen
+calibration is not available through this USB protocol. V2 battery percentage
+is not exposed. See [V2 protocol notes](docs/macos.md#nanovna-v2-protocol).
 
 Settings and calibrations are in `~/Library/Application Support/DipDesk`;
 exports are in `~/Documents/DipDesk`. Finder access to Documents may require

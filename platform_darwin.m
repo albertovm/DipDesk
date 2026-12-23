@@ -36,7 +36,7 @@ char *dipdesk_ports(void) {
                     NSInteger product = usbProperty(service, CFSTR("idProduct"));
                     // Ignore Bluetooth and built-in debug ports; retain USB serial adapters.
                     if (vendor >= 0 && [name hasPrefix:@"/dev/cu."])
-                        [ports addObject:@{@"name": name, @"h4": @(vendor == 0x0483 && product == 0x5740)}];
+                        [ports addObject:@{@"name": name, @"h4": @((vendor == 0x0483 && product == 0x5740) || (vendor == 0x04b4 && product == 0x0008))}];
                 }
                 if (path) CFRelease(path);
                 IOObjectRelease(service);
