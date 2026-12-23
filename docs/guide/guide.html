@@ -182,6 +182,38 @@
 <h3>The readings</h3>
 <ul><li><b>Looks like:</b> low-pass, high-pass, band-pass or band-stop, judged from the range you swept.</li><li><b>Insertion loss:</b> signal lost on the way through, at the best point. Lower is better.</li><li><b>−3 dB points:</b> where the power getting through has fallen to half. They mark the filter's edges, and <b>width</b> is the distance between them.</li><li><b>Q:</b> how sharp the filter is. Higher is narrower.</li><li><b>Deepest:</b> the most it blocks. Below about −75 dB is too faint to measure reliably.</li></ul>
 
+<h2 id="loss" data-toc="Loss / Gain" data-sub="How much gets through, band by band">Loss / Gain</h2>
+<p class="lead">Measures how much signal gets from PORT 1 to PORT 2: through a filter, an attenuator, a length of coax or a choke. It works on the band in use, like DipStick's Loss / Gain screen.</p>
+<figure><img src="img/loss.png" alt="Loss / Gain, wide, on a 20m band-pass filter"></figure>
+<ol><li>Calibrate a range that covers the band, with <b>Include PORT 2</b> ticked.</li><li>Connect what you are measuring between PORT 1 and PORT 2, and pick the band.</li><li>Read the big number. It is the loss at the marker, which starts in the middle of the band.</li></ol>
+<h3>The readings</h3>
+<table><thead><tr><th style="width:1.7in">Reading</th><th>What it tells you</th></tr></thead>
+<tr><td>LOSS (or GAIN)</td><td>How much weaker the signal is at PORT 2, at the marker. 0 dB is everything, 3 dB is half the power, 10 dB a tenth and 20 dB a hundredth. Green means 3 dB or less. A reading up to 0.5 dB above zero counts as no loss, because a bare cable can read that.</td></tr>
+<tr><td>LOSS, AT LEAST</td><td>More than 60 dB down. The NanoVNA can't tell that from nothing, so DipDesk doesn't give a figure.</td></tr>
+<tr><td>LEAST LOSS</td><td>Where in the sweep the most signal gets through, and how much. For a filter, that is its insertion loss.</td></tr>
+<tr><td>VIEW</td><td><b>Band</b> shows the band as Antenna Check sweeps it, with half a band either side. <b>Wide</b> shows from a third of the band's frequency to three times it, to show a filter's skirts and harmonics.</td></tr>
+<tr><td>SWEEP RANGE</td><td>What is being swept. Wide stays inside a calibration with the THRU step, so it can be narrower than a third to three times.</td></tr></table>
+<p>The shaded area at the bottom of the graph is below −60 dB, which is too faint to measure. <span class="k">FILTER</span> opens Filter / S21 on the same range, to name the filter type and its −3 dB points. Press <kbd>W</kbd> to switch between Band and Wide.</p>
+
+<h2 id="choke" data-toc="Choke Check" data-sub="How well a common-mode choke works">Choke Check</h2>
+<p class="lead">How much a common-mode choke blocks on each band, from 160m to 10m, and on 6m and 2m. It is DipStick's Choke Check, with the same measurement and ratings.</p>
+<figure><img src="img/choke.png" alt="Choke Check on a choke"></figure>
+<h3>Connecting the choke</h3>
+<p>The signal must go through the coax's <b>shield</b>, not the inside of the coax. Join the shield at one end of the choke to the center pin of PORT 1, and the shield at the other end to the center pin of PORT 2. Two short clip leads will do. For a choke wound with two wires, join both wires together at each end.</p>
+<h3>Measuring</h3>
+<ol><li>Calibrate <b>HF all bands</b> with <b>Include PORT 2</b> ticked. For 6m and 2m, calibrate <b>VHF / UHF</b> the same way.</li><li>Connect the choke and press <span class="k">MEASURE</span>.</li><li>For 6m and 2m, press <span class="k">READ LEADS</span> first (see below).</li></ol>
+<div style="break-inside:avoid"><h3>The ratings</h3>
+<table><thead><tr><th style="width:1.7in">dB down</th><th>Rating</th></tr></thead>
+<tr><td>30 dB or more</td><td><span style="color:#0b7a3b;font-weight:700">Good</span>. 30 dB is about 3 kΩ.</td></tr>
+<tr><td>20 to 29 dB</td><td><span style="color:#aa6e00;font-weight:700">Okay</span></td></tr>
+<tr><td>Under 20 dB</td><td><span style="color:#c41e1e;font-weight:700">Not effective</span> on that band</td></tr></table></div>
+<p>Each band is measured at its middle and rated by the dB as shown, with up to five squares. The impedance beside it is worked out from the dB, and more is better. The colors follow the theme, as on DipStick: Colorblind-safe uses blue for good, and Night red uses shades of red.</p>
+<h3>6m and 2m: reading the leads</h3>
+<p>On 6m and 2m, the clip leads are part of what is measured. Without taking them out, 2m can be several dB wrong. Until you read the leads, those rows say <b>leads in</b>.</p>
+<ol><li>Press <span class="k">READ LEADS</span>. Clip the two leads together, with no choke, and press <span class="k">MEASURE</span>.</li><li>Part the leads as far apart as the choke's ends, and press <span class="k">MEASURE</span>.</li><li>Put the choke between them and press <span class="k">MEASURE</span>.</li></ol>
+<p>DipDesk refuses a lead reading that can't be right, and says why: leads that didn't read as joined, or that still read as joined when they should be apart. A band the leads upset shows <b>leads?</b> instead of a figure, so it can't pass for a rating. Shorten the leads, or read them again. The lead readings are forgotten each time you open Choke Check, because the leads may not be the same ones.</p>
+<p>Click a band to see its curve in Loss / Gain, wide. <span class="k">CSV</span> saves the table and <span class="k">REPORT</span> a one-page picture.</p>
+
 <h2 id="saved" data-toc="Saved Results" data-sub="Before and after">Saved Results</h2>
 <p>Press <span class="k">SAVE</span> in Antenna Check to keep a result. It appears here, where you can type a note beside it.</p>
 <figure><img src="img/saved.png" alt="Saved Results"></figure>
@@ -230,6 +262,7 @@
 <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Next or previous band in Antenna Check and Charts. Change frequency in Tune Mode.</td></tr>
 <tr><td><kbd>Space</kbd></td><td>Pause or resume a live sweep.</td></tr>
 <tr><td><kbd>M</kbd></td><td>Next mode in Antenna Check.</td></tr>
+<tr><td><kbd>W</kbd></td><td>Switch between Band and Wide in Loss / Gain.</td></tr>
 <tr><td><kbd>S</kbd></td><td>Save the result in Antenna Check.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Close a help or band window.</td></tr></table>
 <h3>Bands</h3><p>Edges for ITU Region 2 (the Americas), in MHz. Some differ in Regions 1 and 3; choose yours in Settings.</p>
@@ -246,6 +279,7 @@
 <tr><td>Velocity factor (VF)</td><td>The speed of a signal in a cable compared with the speed of light. 0.66 means 66%.</td></tr>
 <tr><td>S11</td><td>The signal that bounces back to PORT 1.</td></tr>
 <tr><td>S21</td><td>The signal that gets through from PORT 1 to PORT 2.</td></tr>
+<tr><td>Common-mode choke</td><td>Coax wound on a ferrite core or into a coil, so currents on the outside of the shield are blocked. It keeps RF off the feedline and out of the shack.</td></tr>
 <tr><td>dB</td><td>Decibel, a way to compare two power levels. 3 dB less is half the power, and 10 dB less is a tenth.</td></tr>
 <tr><td>Sweep</td><td>One pass of measurements across a range of frequencies.</td></tr></table>
 <h3>Credits and license</h3>

@@ -37,6 +37,12 @@ const TIPS = {
   "CENTER": () => "The middle of the range between the two −3 dB points.",
   "Q (FILTER)": () => "Center frequency divided by width: how sharp the filter is. A higher number means a narrower filter.",
   "DEEPEST": () => "The most this filter blocks anywhere in the sweep. A more negative number means more blocking. Below about −75 dB is too faint to measure reliably.",
+  "LOSS": () => "How much weaker the signal is at PORT 2 than at PORT 1, at the marker. 0 dB is everything, 3 dB is half the power, 10 dB a tenth and 20 dB a hundredth.",
+  "LEAST LOSS": () => "The frequency in this sweep where the most signal gets through, and how much is lost there. For a filter, this is its insertion loss.",
+  "VIEW": () => "BAND shows the band as Antenna Check sweeps it, with half a band either side. WIDE shows from a third of the band's frequency to three times it, to show a filter's skirts and its harmonics.",
+  "SWEEP RANGE": () => "What is being swept. WIDE stays inside a calibration with the THRU step, so it can be narrower than a third to three times.",
+  "CHOKE dB": () => "How much the choke blocks on that band, measured at the middle of the band. More dB down is better: 30 dB or more is good, 20 to 29 okay, under 20 not effective.",
+  "CHOKE Z": () => "The choke's impedance there, worked out from the dB. 30 dB is about 3 kΩ, which is a good choke. More is better.",
   "S21 GAIN": () => "How much signal gets from PORT 1 to PORT 2. 0 dB is all of it, −3 dB is half the power, and −20 dB is a hundredth. Above 0 dB means it was amplified.",
   "S21 PHASE": () => "How far the signal's wave has shifted by the time it reaches PORT 2, in degrees. Longer paths shift it more.",
   "S11 SWR": () => "How well the input of the filter or cable matches at this frequency. 1.00 is perfect. A filter normally reads high outside its passband.",
@@ -415,6 +421,123 @@ VIEWS.filter = {
     put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(dbOf(g), 2) + " dB"), box("S21 PHASE", cap(Math.atan2(g[1], g[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
   },
   keys() { const n = `S21-${(set().filterLo / 1e6).toFixed(2)}-${(set().filterHi / 1e6).toFixed(2)}MHz`; return [pauseKey(), null, ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21. The NanoVNA cannot measure S12 and S22, so they are zero." }], ["CSV", () => exportAs("csv", last, n), ready()], ["REPORT", () => { const r = this.rows(last.filter); report(last, { kind: "s21", mk: markIndex(), showS11: fS11 }, n, "Filter: " + this.names[last.filter.kind].toLowerCase(), [["Insertion loss", r.fl], ["−3 dB, low side", r.f1], ["−3 dB, high side", r.f2], ["Width", r.fw], ["Center", r.fc], ["Q", r.fq], ["Deepest", r.fd]]); }, { main: true, ...ready() }]]; },
+};
+
+// ---------------------------------------------------------------- Loss / Gain (DipStick DT-2.0)
+let lWide = false;
+const fDb = (v) => { if (v > 0 && v <= 0.5) v = 0; const a = Math.abs(v); return a.toFixed(a < 9.95 ? 1 : 0) + " dB"; }; // a bare cable can read +0.1 dB: that is no loss, not gain
+const thruFor = (lo, hi) => S.cals.filter((k) => k.hasThru && k.lo <= lo && k.hi >= hi);
+VIEWS.loss = {
+  title: "Loss / Gain", needs: true, chart: true,
+  help: ["What gets from PORT 1 to PORT 2, in dB: 0 is everything, 20 dB down is a hundredth of the power, and above 0 is gain. For filters, attenuators, cable loss and chokes.",
+    "Click the chart or use the arrow keys to move the marker. WIDE shows from a third of the band's frequency to three times it, and BAND ONLY the band itself. FILTER reads the curve for you on Filter / S21.",
+    "#THRU", "The ports must be calibrated together once: in Calibrate, tick “Include PORT 2” and join PORT 1 to PORT 2 with the cables you will use, with nothing between them.",
+    "The NanoVNA can't tell less than about 60 dB down from nothing, so a loss past that reads “at least 60 dB”."],
+  // The band as Antenna Check sweeps it, or wide: a third of its middle to a little past three times it,
+  // kept inside a calibration with the THRU step (the one that shows most of it), as DipStick does.
+  range() {
+    const b = band(), [vl, vh] = viewRange(b), m = (b.lo + b.hi) / 2;
+    let lo = lWide ? m / 3 : vl, hi = lWide ? m * 3 + m / 8 : vh;
+    lo = Math.max(1e4, lo); hi = Math.min(1.5e9, hi);
+    const cs = thruFor(b.lo, b.hi), seen = (k) => Math.min(k.hi, hi) - Math.max(k.lo, lo);
+    if (cs.length && !cs.some((k) => k.lo <= lo && k.hi >= hi)) { const k = cs.sort((p, q) => seen(q) - seen(p) || (p.hi - p.lo) - (q.hi - q.lo))[0]; lo = Math.max(lo, k.lo); hi = Math.min(hi, k.hi); }
+    return [lo, hi];
+  },
+  follow: () => { const b = band(); return (b.lo + b.hi) / 2; }, // until moved, the marker sits on the middle of the band
+  job() { const [f0, f1] = this.range(), b = band(); return { f0, f1, points: set().points, avg: set().avg, s21: true, calLo: b.lo, calHi: b.hi }; },
+  tabs: () => h("button", { role: "tab", "aria-selected": "true" }, "Loss / Gain"),
+  mount() {
+    return [h("div.left", h("div.hero", { "data-tip": "LOSS" }, h("div", h("label", { id: "lk" }, "LOSS"), h("div.num", { id: "lv" }, "–"), h("div.muted", { id: "ls" }))),
+      row("LEAST LOSS", "lp", "", "LEAST LOSS"), row("MARKER", "lm", "", "MARKER"),
+      h("div.row", { "data-tip": "BAND" }, h("span", "BAND"), h("select.field", { onchange: (e) => setBand(+e.target.value, true) }, bandOptions(set().band))),
+      h("div.row", { "data-tip": "VIEW" }, h("span", "VIEW"), h("select.field", { onchange: (e) => this.wide(e.target.value === "1") }, h("option", { value: "0", selected: !lWide }, "Band"), h("option", { value: "1", selected: lWide }, "Wide"))),
+      row("SWEEP RANGE", "lr", "", "SWEEP RANGE"), h("p.note.warn", { id: "ln" })),
+    chartPane([])];
+  },
+  wide(on) { lWide = on; marker = null; last = null; show("loss", true); restart(); },
+  update() {
+    const [f0, f1] = this.range(), b = band(), cal = thruFor(b.lo, b.hi).length > 0;
+    put("lr", `${(f0 / 1e6).toFixed(f0 < 1e8 ? 3 : 1)} to ${(f1 / 1e6).toFixed(f1 < 1e8 ? 3 : 1)} MHz`);
+    put("ln", cal ? "" : last?.cal.kind === "h4" ? "No calibration here has the THRU step, so this uses the one stored on the NanoVNA: treat it as rough. In Calibrate, choose a range that covers this band and tick Include PORT 2." : "No calibration with the THRU step covers this band, so the readings are rough. In Calibrate, choose a range that covers it and tick Include PORT 2.");
+    paint(last ? { kind: "loss", mk: markIndex(), band: b } : { empty: sweepErr || "Sweeping…" }); drawKeys();
+    if (!last) { put("lv", "–"); put("ls", sweepErr || (paused ? "Paused" : "Sweeping…")); put("marks"); return; }
+    const g = last.s21.map(dbOf), i = markIndex(), v = g[i]; let k = 0;
+    g.forEach((q, j) => { if (q > g[k]) k = j; });
+    const gain = v > 0.5, deep = v < -60, e = $("lv");
+    put("lk", gain ? "GAIN" : deep ? "LOSS, AT LEAST" : "LOSS"); put("lv", fDb(deep ? -60 : v)); e.className = "num " + (!cal ? "muted" : gain || v >= -3 ? "good" : "");
+    put("ls", "at " + fFreq(freqOf(last, i), 4));
+    put("lp-l", g[k] > 0.5 ? "MOST GAIN" : "LEAST LOSS"); put("lp", `${g[k] < -60 ? "over 60 dB" : fDb(g[k])} at ${fFreq(freqOf(last, k))}`); put("lm", fFreq(freqOf(last, i), 4));
+    const q = last.s21[i];
+    put("marks", box("MARKER", fFreq(freqOf(last, i), 4)), box("S21 GAIN", cap(v, 2) + " dB"), box("S21 PHASE", cap(Math.atan2(q[1], q[0]) * 180 / Math.PI, 1) + "°"), box("S11 SWR", fSwr(swrOf(last.s11[i], set().ref))), box("S11 IMPEDANCE", fZ(zOf(last.s11[i]))));
+  },
+  keys() {
+    const n = `${band().name}-loss${lWide ? "-wide" : ""}`;
+    return [["▼ BAND", () => stepBand(-1), { title: "Down arrow" }], ["BAND", pickBand], ["▲ BAND", () => stepBand(1), { title: "Up arrow" }], [lWide ? "BAND ONLY" : "WIDE", () => this.wide(!lWide), { title: "W" }], pauseKey(), null,
+      ["FILTER", () => { const [lo, hi] = this.range(); save({ filterLo: lo, filterHi: hi }).then(() => show("filter")); }, { title: "Read this curve as a filter on Filter / S21" }],
+      ["S2P", () => exportAs("s2p", last, n), { ...ready(), title: "Touchstone with S11 and S21" }], ["CSV", () => exportAs("csv", last, n), ready()],
+      ["REPORT", () => { const g = last.s21.map(dbOf), i = markIndex(); let k = 0; g.forEach((q, j) => { if (q > g[k]) k = j; });
+        report(last, { kind: "loss", mk: i, band: band() }, n, `Loss / Gain, ${band().name}${lWide ? ", wide" : ""}`, [[g[i] > 0.5 ? "Gain at marker" : "Loss at marker", (g[i] < -60 ? "at least 60 dB" : fDb(g[i])) + " at " + fFreq(freqOf(last, i), 4)], [g[k] > 0.5 ? "Most gain" : "Least loss", (g[k] < -60 ? "over 60 dB" : fDb(g[k])) + " at " + fFreq(freqOf(last, k))], ["Range", `${(last.f0 / 1e6).toFixed(3)} to ${(last.f1 / 1e6).toFixed(3)} MHz`]]); }, { main: true, ...ready() }]];
+  },
+  onkey(k, go) { if (k === "ArrowUp") go(() => stepBand(1)); else if (k === "ArrowDown") go(() => stepBand(-1)); else if (k === "w") go(() => this.wide(!lWide)); },
+};
+
+// ---------------------------------------------------------------- Choke Check (DipStick DT-2.01)
+let ck = null, ckBusy = false;
+const ckStars = (db) => { const v = -Math.round(-db), n = v <= -33 ? 5 : v <= -30 ? 4 : v <= -25 ? 3 : v <= -20 ? 2 : v <= -10 ? 1 : 0; return n ? h("span.stars.ck", { title: n + " of 5" }, [1, 2, 3, 4, 5].map((i) => h("i", { className: i <= n ? "on" : "" }))) : null; };
+const fOhm = (z) => z >= 1000 ? (z / 1000).toFixed(z >= 10000 ? 0 : 1) + " kΩ" : Math.round(z) + " Ω";
+const fCk = (db) => db < -60 ? "< −60 dB" : (Math.round(Math.abs(db)) === 0 ? "" : db < 0 ? "−" : "+") + Math.round(Math.abs(db)) + " dB";
+VIEWS.choke = {
+  title: "Choke Check", needs: true,
+  help: ["How much a common-mode choke blocks on each band: 160m to 10m on the HF all bands calibration, and 6m and 2m on VHF / UHF. More dB down is better: 30 dB is about 3 kΩ, a good choke.",
+    "#CONNECTING IT", "The signal must go through the SHIELD, not the inside of the coax. Join the shield at one end of the choke to the center pin of PORT 1, and the shield at the other end to the center pin of PORT 2.",
+    "Two short clip leads will do. For a choke wound with two wires, join both wires together at each end.",
+    "#6M AND 2M", "On 6m and 2m the leads are part of what is measured. READ LEADS measures them first, clipped together and then parted, and takes them out of the result.",
+    "#CALIBRATION", "Both ranges need the THRU step: in Calibrate, tick “Include PORT 2”. Click a band to see its curve in Loss / Gain."],
+  async enter() { ck = null; try { ck = await api("choke", { do: "open" }); } catch (e) { toast(e.message, true); } if (vName === "choke") show("choke", true); },
+  mount() {
+    return [h("div.left.ckleft", h("div.list.chokes", { id: "cklist" }), h("div.ckbox", { id: "cknote" })),
+      h("div.right", h("div.tabs", h("button", { role: "tab", "aria-selected": "true" }, "Blocking by band")), h("div.plot", h("canvas", { id: "plot", "aria-label": "Bar chart of how many dB the choke blocks on each band" })))];
+  },
+  note() {
+    if (!ck) return [h("p", "…")];
+    const g = ck.groups, out = [], measured = ck.rows.some((r) => r.state === 1);
+    if (ckBusy) return [h("p", "Measuring…")];
+    if (ck.step) return [h("p.step", ck.err === 1 ? "The leads did not read as joined. Clip them together, or shorten them, then press MEASURE."
+      : ck.err === 2 ? "The leads still read as joined. Part them, then press MEASURE."
+      : ck.step === 1 ? "6m and 2m, step 1 of 2: clip the two leads together, with no choke, then press MEASURE." : "Step 2 of 2: part the leads as far apart as the choke's ends, then press MEASURE.")];
+    for (const [k, t] of [[0, "160m to 10m"], [1, "6m and 2m"]]) if (!g[k].cal) out.push(h("p.warn", `${t} need the ${g[k].need} calibration with Include PORT 2 ticked.`));
+    if (ck.done && !measured) out.push(h("p", "Leads read. Now put the choke between them and press MEASURE."));
+    else out.push(h("p", "Connect the choke between PORT 1 and PORT 2, then press MEASURE. 30 dB or more is a good choke."));
+    if (ck.rows.some((r) => r.state === 1 && r.leads)) out.push(h("p.muted", "6m and 2m still have the test leads in them. Press READ LEADS to take them out."));
+    if (ck.rows.some((r) => r.state === 1 && r.bad)) out.push(h("p.ck-mark", "A band marked “leads?” was upset by the leads. Shorten them, or read them again."));
+    return out;
+  },
+  update() {
+    if (!$("cklist")) return;
+    put("cklist", (ck?.rows || []).map((r) => {
+      const m = r.state === 1, rate = m && !r.bad ? ckRate(r.db) : "";
+      return h("button.item", { title: "See this band in Loss / Gain", onclick: () => { if (ckBusy || ck.step) return; lWide = true; save({ band: r.band }).then(() => show("loss")); } },
+        h("strong", r.name), h("span.muted.tag", m && r.leads ? "leads in" : ""),
+        h("span.end", m && !r.bad ? ckStars(r.db) : null, h("span.db", { className: "db " + (r.bad ? "ck-mark" : rate ? "ck-" + rate : "muted"), "data-tip": "CHOKE dB" }, !m ? "–" : r.bad ? "leads?" : fCk(r.db)),
+          h("span.zz.muted", { "data-tip": "CHOKE Z" }, m && !r.bad ? "about " + fOhm(r.z) : "")));
+    }));
+    put("cknote", this.note());
+    const cv = $("plot"); if (cv && ck) { const r = devicePixelRatio || 1, w = cv.clientWidth, hh = cv.clientHeight; if (w && hh) { cv.width = w * r; cv.height = hh * r; const c = cv.getContext("2d"); c.scale(r, r); drawChoke(c, w, hh, palette(), ck.rows); } }
+    drawKeys();
+  },
+  async run(what) { ckBusy = true; this.update(); const r = await once("choke", { do: what }); ckBusy = false; if (r) ck = r; if (vName === "choke") this.update(); },
+  keys() {
+    if (!ck) return [];
+    const can = ck.groups.some((g) => g.cal);
+    if (ck.step) return [["CANCEL", () => this.run("cancel")], null, ["MEASURE", () => this.run("measure"), { main: true, disabled: !ck.groups[1].cal }]];
+    const m = ck.rows.some((r) => r.state === 1), name = "choke";
+    return [["READ LEADS", () => this.run("leads"), { disabled: !ck.groups[1].cal, title: "For 6m and 2m: measure the test leads, so they can be taken out" }], null,
+      ["CSV", () => { const l = [["Band", "Frequency (MHz)", "Blocks (dB)", "R (ohm)", "X (ohm)", "|Z| (ohm)", "Note"], ...ck.rows.filter((r) => r.state === 1).map((r) => [r.name, (r.f / 1e6).toFixed(4), r.db.toFixed(2), r.r.toFixed(0), r.x.toFixed(0), r.z.toFixed(0), r.bad ? "upset by the leads" : r.leads ? "leads not taken out" : ckRate(r.db) === "good" ? "good" : ckRate(r.db) === "ok" ? "okay" : "not effective"])];
+        api("savecsv", { name: (S.demo ? "DEMO-" : "") + name, text: l.map((x) => x.join(",")).join("\r\n") + "\r\n" }).then(savedTo, (e) => toast(e.message, true)); }, { disabled: !m }],
+      ["REPORT", () => report({ at: ck.at || new Date().toLocaleString("sv").slice(0, 19), s11: [], points: "12 bands", cal: { kind: "ok", name: ck.groups.filter((g) => g.cal).map((g) => g.cal).join(" + ") } }, { kind: "choke", rows: ck.rows }, name, "Choke Check",
+        ck.rows.map((r) => [r.name, r.state !== 1 ? "–" : r.bad ? "leads?" : `${fCk(r.db)}, about ${fOhm(r.z)}`, r.state === 1 && !r.bad ? (ckRate(r.db) === "good" ? "good" : ckRate(r.db) === "bad" ? "warn" : "") : ""])), { disabled: !m }],
+      can ? ["MEASURE", () => this.run("measure"), { main: true }] : ["CALIBRATE", () => show("cal"), { main: true }]];
+  },
 };
 
 // ---------------------------------------------------------------- Saved Results

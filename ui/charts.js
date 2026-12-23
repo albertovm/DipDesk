@@ -69,7 +69,7 @@ function parseFreq(t) {
 }
 
 const FONT = '"Hyper","Segoe UI",sans-serif';
-const PAL = ["bg", "panel", "text", "strong", "muted", "para", "edge", "rule", "accent", "good", "warn", "trace", "fill", "limit", "star"];
+const PAL = ["bg", "panel", "text", "strong", "muted", "para", "edge", "rule", "accent", "good", "warn", "trace", "fill", "limit", "star", "ck-good", "ck-ok", "ck-bad", "ck-mark"];
 function palette(node = document.documentElement) {
   const s = getComputedStyle(node), p = {};
   for (const k of PAL) p[k] = s.getPropertyValue("--" + k).trim();
@@ -158,6 +158,7 @@ function dot(c, x, y, p) { c.fillStyle = p.bg; c.strokeStyle = p.strong; c.lineW
 // s: sweep, o: {kind, z0, band, target, mk (index), ref (saved result), scale}
 function drawChart(c, w, h, p, s, o) {
   if (o.kind === "smith") return drawSmith(c, w, h, p, s, o);
+  if (o.kind === "choke") return drawChoke(c, w, h, p, o.rows);
   const n = s.s11.length, F = (i) => freqOf(s, i);
   const [v0, v1] = o.view || [s.f0, s.f1], fr = { f0: v0, f1: v1, band: o.band, bands: o.bands, segs: o.segs, modeName: o.modeName };
   let a, val, color = p.trace;
@@ -181,6 +182,22 @@ function drawChart(c, w, h, p, s, o) {
     trace(c, a, n, (i) => a.x(F(i)), (i) => a.y(zs[i][1]), p.good);
     val = (g) => zOf(g)[0];
     legend(c, a, [["R (Ω)", p.trace], ["X (Ω)", p.good]]);
+  } else if (o.kind === "loss") {
+    // DipStick's scale: 0 dB at the top unless there is gain, and 30, 60 or 90 dB below it
+    const g = s.s21.map(dbOf), hi = Math.max(...g), lo = Math.min(...g); let top = 0;
+    while (top < 60 && hi > top + 0.5) top += 10;
+    const span = lo >= top - 28 ? 30 : lo >= top - 57 ? 60 : 90, st = span === 30 ? 5 : 10, ticks = [];
+    for (let t = top - span; t <= top; t += st) ticks.push(t);
+    a = frame(c, w, h, p, { ...fr, legend: true, lo: top - span, hi: top, ticks, fmt: (t) => cap(t, 0) });
+    if (top - span < -60) { // what the NanoVNA can't tell from nothing
+      const y = a.y(-60); c.save(); c.fillStyle = p.muted; c.globalAlpha = .1; c.fillRect(a.L, y, a.pw, a.T + a.ph - y); c.restore();
+      c.fillStyle = p.muted; c.font = `13px ${FONT}`; c.textAlign = "right"; c.textBaseline = "top"; c.fillText("too faint to measure", a.L + a.pw - 6, y + 4);
+    }
+    legend(c, a, [["S21 (dB)", p.trace]]);
+    trace(c, a, n, (i) => a.x(F(i)), (i) => a.y(g[i]), color);
+    if (o.mk != null) { vline(c, a, a.x(F(o.mk)), p.strong); dot(c, a.x(F(o.mk)), a.y(g[o.mk]), p); }
+    a.pts = (i) => [[a.x(F(i)), a.y(g[i])]];
+    return a;
   } else if (o.kind === "s21") {
     const g = s.s21.map(dbOf), top = Math.max(0, Math.ceil(Math.max(...g) / 10) * 10), lo = Math.max(top - 90, Math.min(top - 40, Math.floor(Math.min(...g) / 10) * 10));
     const ticks = []; for (let t = lo; t <= top; t += 10) ticks.push(t);
@@ -224,6 +241,31 @@ function drawSmith(c, w, h, p, s, o) {
   line(s, p.trace, 2.5);
   if (o.mk != null) { const q = rr(s.s11[o.mk], o.z0); dot(c, X(q), Y(q), p); }
   return { smith: true, pts: (i) => { const q = rr(s.s11[i], o.z0); return [[X(q), Y(q)]]; }, at: (mx, my) => { let b = 0, bd = 1e9; s.s11.forEach((g, i) => { const q = rr(g, o.z0), d = Math.hypot(X(q) - mx, Y(q) - my); if (d < bd) { bd = d; b = i; } }); return b; } };
+}
+
+// Choke Check: how many dB each band blocks, as bars, against DipStick's 20 and 30 dB marks
+const ckRate = (db) => { const v = Math.round(-db); return v >= 30 ? "good" : v >= 20 ? "ok" : "bad"; };
+function drawChoke(c, w, h, p, rows) {
+  const L = 58, R = 96, T = 30, B = 34, pw = w - L - R, ph = h - T - B, top = 60, y = (v) => T + Math.min(top, Math.max(0, v)) / top * ph;
+  c.fillStyle = p.bg; c.fillRect(0, 0, w, h); c.font = `14px ${FONT}`; c.lineWidth = 1;
+  c.save(); c.globalAlpha = .12; c.fillStyle = p["ck-bad"]; c.fillRect(L, T, pw, y(20) - T); c.fillStyle = p["ck-ok"]; c.fillRect(L, y(20), pw, y(30) - y(20)); c.fillStyle = p["ck-good"]; c.fillRect(L, y(30), pw, T + ph - y(30)); c.restore();
+  c.textAlign = "right"; c.textBaseline = "middle";
+  for (let v = 0; v <= top; v += 10) { c.fillStyle = p.rule; c.fillRect(L, Math.round(y(v)), pw, 1); c.fillStyle = p.muted; c.fillText(v ? "−" + v : "0", L - 8, y(v)); }
+  c.fillStyle = p.muted; c.textAlign = "left"; c.textBaseline = "top"; c.fillText("dB blocked", L, 6);
+  c.textAlign = "left"; c.fillStyle = p["ck-good"]; c.fillText("good", L + pw + 8, y(30) + 4); c.fillStyle = p["ck-ok"]; c.fillText("okay", L + pw + 8, y(20) + 4); c.fillStyle = p["ck-bad"]; c.fillText("not", L + pw + 8, T + 4); c.fillText("effective", L + pw + 8, T + 21);
+  const bw = pw / rows.length;
+  rows.forEach((r, i) => {
+    const x = L + i * bw, cx = x + bw / 2;
+    c.fillStyle = p.muted; c.textAlign = "center"; c.textBaseline = "top"; c.font = `${bw < 40 ? 12 : 14}px ${FONT}`; c.fillText(r.name, cx, T + ph + (bw < 40 && i % 2 ? 19 : 6)); c.font = `14px ${FONT}`;
+    if (r.state !== 1) return;
+    if (r.bad) { c.fillStyle = p["ck-mark"]; c.fillText("leads?", cx, T + ph / 2); return; }
+    const v = Math.min(top, -r.db);
+    c.fillStyle = p["ck-" + ckRate(r.db)]; if (r.leads) c.globalAlpha = .55;
+    c.fillRect(x + bw * .2, T, bw * .6, y(v) - T); c.globalAlpha = 1;
+    c.textBaseline = "bottom"; c.fillStyle = p.strong; c.fillText(r.db < -60 ? "60+" : Math.round(-r.db), cx, Math.max(T + 16, y(v) - 3));
+  });
+  c.fillStyle = p.edge; c.fillRect(L, T, pw, 1);
+  return { pts: () => [] };
 }
 
 // A small SWR curve for the multi-band list

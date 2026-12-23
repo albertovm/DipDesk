@@ -42,7 +42,8 @@ var simParts = [][2]string{
 	{"open", "Cal kit OPEN"}, {"short", "Cal kit SHORT"}, {"load", "Cal kit LOAD"}, {"thru", "THRU cable, port 1 to 2"},
 	{"cable-open", "50 ft RG-58, end open"}, {"cable-short", "50 ft RG-58, end shorted"},
 	{"cable75-open", "20 ft RG-6, end open"}, {"cable75-short", "20 ft RG-6, end shorted"},
-	{"lowpass", "30 MHz low-pass filter"}, {"bandpass", "20m band-pass filter"},
+	{"lowpass", "30 MHz low-pass filter"}, {"bandpass", "20m band-pass filter"}, {"atten20", "20 dB attenuator"},
+	{"choke", "Choke, on clip leads"}, {"leads-joined", "Clip leads, clipped together"}, {"leads-apart", "Clip leads, parted"},
 }
 
 // simulateIO makes the program itself behave like an H4, for testing the USB side.
@@ -265,6 +266,10 @@ func partS(part string, f float64) (complex128, complex128) {
 		return line(75, 6.096, 0.85, 0.065, 1), 0
 	case "cable75-short":
 		return line(75, 6.096, 0.85, 0.065, -1), 0
+	case "atten20": // matched, 20 dB down
+		return 0, 0.1
+	case "choke", "leads-joined", "leads-apart":
+		return chokePart(part, f)
 	case "lowpass", "bandpass":
 		return ladder(part == "bandpass", f)
 	}
@@ -278,6 +283,24 @@ func partS(part string, f float64) (complex128, complex128) {
 		y += 1 / (complex(r[1], 0) * complex(1, r[2]*(x-1/x)))
 	}
 	return toG(1 / y), 0
+}
+
+// chokePart: a ferrite common-mode choke between the two center pins, on 10 cm
+// clip leads (150 nH in series, 0.6 pF between their far ends, across the choke).
+func chokePart(part string, f float64) (complex128, complex128) {
+	w := 2 * math.Pi * f
+	leads := complex(0.3, w*150e-9)
+	var z complex128
+	switch part {
+	case "leads-joined":
+		z = leads
+	case "leads-apart":
+		z = leads + 1/complex(0, w*0.6e-12)
+	default: // a parallel R-L-C: high on HF, about 400 ohm on 2m
+		yc := 1/complex(9000, 0) + 1/complex(0, w*60e-6) + complex(0, w*2.6e-12)
+		z = leads + 1/(yc+complex(0, w*0.6e-12))
+	}
+	return z / (z + 100), 100 / (z + 100)
 }
 
 // ladder is a five-pole Butterworth filter between 50 ohm ports.

@@ -107,7 +107,7 @@ async function watch() {
 }
 
 // ---------------------------------------------------------------- chrome
-const MENU = [["check", "Antenna Check"], ["multi", "Multi-band Scan"], ["tune", "Tune Mode"], ["charts", "Charts"], ["cable", "Cable Check"], ["coax", "Coax Test"], ["filter", "Filter / S21"], ["saved", "Saved Results"], ["cal", "Calibrate"], ["settings", "Settings"]];
+const MENU = [["check", "Antenna Check"], ["multi", "Multi-band Scan"], ["tune", "Tune Mode"], ["charts", "Charts"], ["cable", "Cable Check"], ["coax", "Coax Test"], ["filter", "Filter / S21"], ["loss", "Loss / Gain"], ["choke", "Choke Check"], ["saved", "Saved Results"], ["cal", "Calibrate"], ["settings", "Settings"]];
 
 function calFor(lo, hi) {                     // what would be used for lo..hi
   const c = S.cals.filter((k) => k.lo <= lo && k.hi >= hi).sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo))[0];
@@ -124,7 +124,7 @@ function swap(node, kids, extra = "") {
 
 function drawSide() {
   const bc = calFor(band().lo, band().hi);
-  const info = { check: band().name, multi: "", tune: fFreq(set().tuneF), charts: "", cable: set().customVf ? "VF " + set().customVf.toFixed(2) : S.coax[set().coax].name, coax: "Z0, VF", filter: "", saved: S.saved ? S.saved + " saved" : "none",
+  const info = { check: band().name, multi: "", tune: fFreq(set().tuneF), charts: "", cable: set().customVf ? "VF " + set().customVf.toFixed(2) : S.coax[set().coax].name, coax: "Z0, VF", filter: "", loss: band().name, choke: "PORT 2", saved: S.saved ? S.saved + " saved" : "none",
     cal: !S.cals.length ? ["START HERE", "warn"] : bc.kind === "ok" ? ["OK", "good"] : ["NEEDED", "warn"], settings: "" };
   const d = S.device;
   const y = $("side").scrollTop;
@@ -202,7 +202,7 @@ async function setBand(id, stay) {
   if (compare && compare.band !== id) compare = null;
   S.target = 0; marker = null;
   await save({ band: id, ...(vName === "charts" ? { chartLo: 0, chartHi: 0 } : {}) });
-  if (!stay && !["check", "charts"].includes(vName)) show("check"); else { last = null; show(vName, true); restart(); }
+  if (!stay && !["check", "charts", "loss"].includes(vName)) show("check"); else { last = null; show(vName, true); restart(); }
 }
 function stepBand(dir) {
   const b = band(), g = b.group < 2 ? [0, 1] : [b.group];
@@ -288,7 +288,7 @@ function savedTo(r) { toast("Saved " + r.name, false, ["OPEN FOLDER", () => api(
 // A one-page picture: DipDesk's black and yellow on a white page, so it prints well.
 // Yellow is for areas only; text and lines use darker tones that show on white.
 const PAPER = { bg: "#ffffff", panel: "#f6f4ec", text: "#1a1a1a", strong: "#000000", muted: "#5e5a4e", para: "#2a2a2a", edge: "#8a8576", rule: "#e4e0d2",
-  accent: "#806000", shade: "#ffd000", good: "#0b7a3b", warn: "#b85000", trace: "#1a1a1a", fill: "#fff9df", limit: "#3f9a66", star: "#e6a500" };
+  accent: "#806000", shade: "#ffd000", good: "#0b7a3b", warn: "#b85000", trace: "#1a1a1a", fill: "#fff9df", limit: "#3f9a66", star: "#e6a500", "ck-good": "#0b7a3b", "ck-ok": "#aa6e00", "ck-bad": "#c41e1e", "ck-mark": "#b85000" };
 // rows: [label, value, "good" or "warn"]
 async function report(s, o, name, title, rows) {
   if (!s) return toast("Wait for a sweep first.", true);
@@ -297,7 +297,7 @@ async function report(s, o, name, title, rows) {
   c.fillStyle = "#000"; c.fillRect(0, 0, W, 112); c.fillStyle = p.shade; c.fillRect(0, 112, W, 5); c.fillRect(0, 0, 112, 112);
   c.strokeStyle = "#000"; c.lineWidth = 12; c.beginPath(); c.moveTo(14, 25); c.bezierCurveTo(38, 28, 42, 84, 58, 84); c.bezierCurveTo(74, 84, 77, 32, 98, 25); c.stroke(); // the app's icon
   c.textBaseline = "alphabetic"; c.fillStyle = p.shade; c.font = `700 40px ${FONT}`; c.fillText(title, 140, 56);
-  c.font = `20px ${FONT}`; c.fillStyle = "#cfcfcf"; c.fillText(`${s.at}   ·   NanoVNA   ·   ${s.s11.length} points   ·   ${calNote(s.cal)}`, 140, 90);
+  c.font = `20px ${FONT}`; c.fillStyle = "#cfcfcf"; c.fillText(`${s.at}   ·   NanoVNA   ·   ${s.points || s.s11.length + " points"}   ·   ${calNote(s.cal)}`, 140, 90);
   if (S.demo) { c.fillStyle = "#ff9e1b"; c.font = `700 24px ${FONT}`; c.textAlign = "right"; c.fillText("SIMULATED DEMO DATA", W - 50, 54); c.textAlign = "left"; }
   const step = Math.min(84, 800 / rows.length); let y = 142;
   for (const [k, v, tone] of rows) {

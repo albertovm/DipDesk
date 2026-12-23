@@ -27,7 +27,7 @@ import (
 
 const (
 	appName    = "DipDesk"
-	appVersion = "0.3.2"
+	appVersion = "0.4.0"
 )
 
 //go:embed ui
@@ -89,6 +89,7 @@ type App struct {
 	outDir   string
 	lastSeen time.Time
 	tickets  map[string]bool // one-time start addresses
+	choke    *chokeState
 }
 
 func newApp(root, out string) *App {
@@ -204,6 +205,7 @@ func (a *App) handler() http.Handler {
 	api("multi", a.apiMulti)
 	api("wide", a.apiWide)
 	api("cable", a.apiCable)
+	api("choke", a.apiChoke)
 	api("coax", a.apiCoax)
 	api("cal/begin", a.apiCalBegin)
 	api("cal/measure", a.apiCalMeasure)

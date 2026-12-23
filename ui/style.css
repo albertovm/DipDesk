@@ -2,23 +2,28 @@
 @font-face { font-family: "Hyper"; src: url(fonts/next.woff2) format("woff2"); font-weight: 200 800; }
 
 :root {
+  --ck-good: #2ee07f; --ck-ok: #ffd000; --ck-bad: #ff5246; --ck-mark: #ff9e1b;
   --bg: #000; --panel: #1a1a1a; --text: #e8e8e8; --strong: #fff; --muted: #9a9a9a; --para: #cfcfcf;
   --edge: #5a5a5a; --rule: #262626; --accent: #ffd000; --accent-text: #ffd000; --on-accent: #000;
   --good: #2ee07f; --warn: #ff9e1b; --trace: #ffd000; --fill: #17150a; --limit: #2f7a55; --star: #ffd000;
 }
 [data-theme="1"] {
+  --ck-good: #ff8a70; --ck-ok: #c8463a; --ck-bad: #96342b; --ck-mark: #ff6a55;
   --panel: #160404; --text: #d8503f; --strong: #ff5a4a; --muted: #a83c30; --para: #c04a3c; --edge: #6a2018; --rule: #2a0a08;
   --accent: #c8281c; --accent-text: #ff6a55; --good: #ff8a70; --warn: #ff6a55; --trace: #ff5a4a; --fill: #140302; --limit: #6a2018; --star: #ff6a55;
 }
 [data-theme="2"] {
+  --ck-good: #0b7a3b; --ck-ok: #aa6e00; --ck-bad: #c41e1e; --ck-mark: #b85000;
   --bg: #fff; --panel: #f1eee4; --text: #1a1a1a; --strong: #000; --muted: #5e5e5e; --para: #2a2a2a; --edge: #8a8a8a; --rule: #d6d2c6;
   --accent: #1446b8; --accent-text: #1446b8; --on-accent: #fff; --good: #0b7a3b; --warn: #b85000; --trace: #1446b8; --fill: #e3eaf8; --limit: #4a9a6c; --star: #e6a500;
 }
 [data-theme="3"] {
+  --ck-good: #2ee07f; --ck-ok: #ffd000; --ck-bad: #ff5246; --ck-mark: #ff9e1b;
   --bg: #020a04; --panel: #0a1f0f; --text: #6cf08c; --strong: #b8ffc8; --muted: #43a561; --para: #58c874; --edge: #1f5a30; --rule: #0e2a16;
   --accent: #33ff66; --accent-text: #33ff66; --on-accent: #021006; --good: #b8ffc8; --warn: #33ff66; --trace: #33ff66; --fill: #06180b; --limit: #1f5a30; --star: #33ff66;
 }
 [data-theme="4"] {
+  --ck-good: #4da3ff; --ck-ok: #f0e442; --ck-bad: #eb6414; --ck-mark: #d682b4;
   --panel: #141a24; --muted: #8c949e; --para: #cfd3d8; --edge: #56606c; --rule: #232a33; --accent: #ff9e1b; --accent-text: #ffb347;
   --good: #4da3ff; --warn: #ff9e1b; --trace: #ff9e1b; --fill: #1a140a; --limit: #2c5c8c; --star: #ffd000;
 }
@@ -203,8 +208,16 @@ th { color: var(--muted); font-size: 14px; } td:first-child, th:first-child { te
   .marks div { padding: 3px 8px 4px; } .marks b { font-size: 15px; } .marks .lbl { font-size: 12px; }
   .chips button { flex-basis: 60px; min-height: 58px; padding: 3px 2px 4px 7px; } .chips span { font-size: 15px; } .chips small { font-size: 12px; }
   .list button.item, .item { min-height: 36px; padding: 2px 12px; gap: 10px; } .item strong { font-size: 16px; min-width: 70px; } .item canvas { width: 150px; height: 30px; } .item .key { height: 28px; padding: 0 9px; } .item .end { gap: 9px; }
+  .ckleft { width: 380px; } .list.chokes button.item { min-height: 25px; } .chokes .stars { display: none; } .chokes .item .db { font-size: 15px; min-width: 74px; } .chokes .item .zz { min-width: 92px; font-size: 13px; } .ckbox { padding: 5px 12px; font-size: 13px; } .ckbox p { margin: 0 0 3px; }
   .split .item strong { white-space: nowrap; } .split .item .field { width: 78px; min-width: 0; }
   h3 { padding: 7px 14px 5px; } .meter { padding: 12px 16px; } .bar { height: 34px; margin-bottom: 28px; } .bar span { top: 38px; }
   .wiz { padding: 12px 18px; gap: 22px; flex-wrap: nowrap; } .wiz svg { width: 190px; } .wiz .body { min-width: 0; } .wiz p { margin: 5px 0 10px; font-size: 15px; } h2 { font-size: 22px; }
   .connect { padding: 14px; } .sheet { max-height: calc(100% - 24px); padding: 12px 18px 16px; } .bands button { padding: 4px 9px; font-size: 16px; } #toast { left: 184px; bottom: 56px; }
 }
+
+/* Choke Check: the rating colors are DipStick's, theme by theme */
+.ck-good { color: var(--ck-good); } .ck-ok { color: var(--ck-ok); } .ck-bad { color: var(--ck-bad); } .ck-mark { color: var(--ck-mark); }
+.ckleft { width: 480px; } .chokes { flex: 1; overflow-y: auto; } .list.chokes button.item { cursor: pointer; min-height: 32px; padding-top: 1px; padding-bottom: 1px; } .chokes .item .tag { white-space: nowrap; } .chokes .item strong { min-width: 58px; } .chokes .item .db { min-width: 92px; text-align: right; font-weight: 700; font-size: 18px; }
+.chokes .item .zz { min-width: 112px; text-align: right; } .chokes .item .tag { font-size: 13px; }
+.stars.ck i.on { background: currentColor; }
+.ckbox { padding: 10px 16px; border-top: 1px solid var(--rule); } .ckbox p { margin: 0 0 6px; } .ckbox .step { color: var(--accent-text); font-weight: 700; }

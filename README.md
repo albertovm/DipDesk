@@ -1,4 +1,4 @@
-# DipDesk 0.3.2
+# DipDesk 0.4.0
 
 A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware from DudeTested. It works with the stock NanoVNA-D firmware, so there is nothing to flash.
 
@@ -8,7 +8,7 @@ A Windows and Linux app for the NanoVNA, in the style of the DipStick firmware f
 
 ![Multi-band Scan as a single sweep (demo data)](docs/single-sweep.png)
 
-**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 26 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
+**New here? Read the [DipDesk User Guide](docs/DipDesk-User-Guide.pdf) (PDF, 30 pages).** It covers every screen, with pictures, plus trimming an antenna, troubleshooting and plain definitions.
 
 ## Run it on Windows
 
@@ -51,6 +51,8 @@ To remove it: `sudo apt remove dipdesk`. Your calibrations stay in `~/.config/Di
 | Cable Check | Length, loss on every band, distance to a short |
 | Coax Test | A cable's impedance and velocity factor |
 | Filter / S21 | Filter type, -3 dB points, insertion loss |
+| Loss / Gain | What gets from PORT 1 to PORT 2 on the band in use, or wide, in dB |
+| Choke Check | How much a common-mode choke blocks on 160m to 10m, 6m and 2m, rated good, okay or not effective |
 | Saved Results | Keep a result and compare it with a live sweep |
 
 Exports: Touchstone (.s1p, .s2p), CSV and a one-page picture, into `Documents\DipDesk`.
@@ -76,7 +78,7 @@ Install Go 1.22 or later, then run in this folder:
 
 To make the installer, put `DipDesk.exe` in `dist` and, with [NSIS](https://nsis.sourceforge.io) 3 that includes the 64-bit target, run:
 
-    makensis -DVERSION=0.3.2 installer/dipdesk.nsi
+    makensis -DVERSION=0.4.0 installer/dipdesk.nsi
 
 To make the Debian packages, on Linux, run:
 
