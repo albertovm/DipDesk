@@ -78,15 +78,20 @@ New in 0.5.0, and **not yet tested on real hardware**. An ESP32-S3 board with th
 
 ## Run it on macOS (preview)
 
-DipDesk now runs in a native Cocoa window with the existing interface rendered
-by WebKit. The universal app supports Apple Silicon and Intel on macOS 13 or
-later. The macOS port was tested with a NanoVNA V2 (hardware 2, firmware 1.3),
-including real S11 and S21 sweeps with 101, 401 and 801 points.
+DipDesk runs in a native Cocoa window, with the existing interface rendered by
+WebKit. The universal app supports Apple Silicon and Intel Macs running macOS
+13 or later. This is a preview build; it was tested with a NanoVNA V2 (hardware
+revision 2, firmware 1.3), including real S11 and S21 sweeps with 101, 401 and
+801 points.
 
-1. Unzip `DipDesk-x.y.z-macOS.zip` and drag **DipDesk.app** to Applications (or `~/Applications` for your account only).
-2. Open DipDesk and connect the NanoVNA over USB. Select its `/dev/cu.*` port
-   if automatic connection is not enabled.
-3. Calibrate in DipDesk before using readings. The V2 USB protocol does not
+1. Unzip `DipDesk-x.y.z-macOS.zip` and drag **DipDesk.app** to **Applications**
+   (or `~/Applications` to install it for your account only).
+2. Open DipDesk. Development builds are ad-hoc signed and not Apple-notarized,
+   so macOS may ask you to confirm the first launch in **Privacy & Security**.
+3. Connect the NanoVNA over USB. Select its `/dev/cu.*` port if automatic
+   connection is not enabled. Press **TRY THE DEMO** to explore the interface
+   without a device.
+4. Calibrate in DipDesk before using readings. The V2 USB protocol does not
    provide the calibration stored on the instrument screen.
 
 The V2 may appear as `/dev/cu.usbmodem*` and identify as `CDC_ACM Demo` in
@@ -97,12 +102,11 @@ validation notes](docs/macos.md).
 
 Settings and calibrations are in `~/Library/Application Support/DipDesk`;
 exports are in `~/Documents/DipDesk`. Cmd+C/V/A work in text fields; use the
-View menu to zoom, Cmd+W to close and Cmd+Q to quit. The interface's **TRY THE
-DEMO** mode works without a NanoVNA.
+View menu to zoom, Cmd+W to close and Cmd+Q to quit.
 
-Development builds are ad-hoc signed and not Apple-notarized. macOS may ask you
-to confirm the first launch in Privacy & Security. Public Gatekeeper distribution
-requires Developer ID signing and Apple notarization.
+Public Gatekeeper distribution requires Developer ID signing and Apple
+notarization. Other V2 revisions, SAA-2N and LiteVNA have not been validated on
+macOS; see the [macOS implementation and validation notes](docs/macos.md).
 
 ## Screens
 
